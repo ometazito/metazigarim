@@ -6,6 +6,7 @@ import path from "node:path";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { calcularInteligencia, carregarContextoDiagnostico } from "@/lib/inteligencia";
+import { lerPropostaPersonalizada } from "@/lib/melhorias";
 
 export type PlanoApresentacao = {
   id: "basico" | "intermediario" | "avancado" | "vitalicio";
@@ -387,7 +388,7 @@ function envolverSlide(
 }
 
 export async function renderizarApresentacaoComercial(negocioId: string, modo: "comercial" | "aplicacao" = "comercial"): Promise<string | null> {
-  const [ctx, cfg, baseUrl, previa] = await Promise.all([
+  const [ctx, cfg, baseUrl, previa, propostaSobMedida] = await Promise.all([
     carregarContextoDiagnostico(negocioId),
     lerConfigApresentacao(),
     enderecoPublico(),
@@ -396,8 +397,13 @@ export async function renderizarApresentacaoComercial(negocioId: string, modo: "
       orderBy: { criadoEm: "desc" },
       select: { slug: true, linkPublico: true },
     }),
+    lerPropostaPersonalizada(negocioId),
   ]);
   if (!ctx) return null;
+  const planosExibicao =
+    propostaSobMedida?.planosAjustados && propostaSobMedida.planosAjustados.length === 4
+      ? propostaSobMedida.planosAjustados
+      : cfg.planos;
 
   const intel = calcularInteligencia({
     site: ctx.site,
@@ -667,12 +673,16 @@ ${SCRIPT_DECK_16X9}
       classe: "slide-interno",
       html: `<div class="sl-body">
         <div>
-          <div class="sl-eyebrow">INVESTIMENTO · ${esc(ctx.nome)}</div>
+          <div class="sl-eyebrow">INVESTIMENTO · ${esc(ctx.nome)}${propostaSobMedida ? ` · CONDIÇÃO PERSONALIZADA${propostaSobMedida.descontoPercent > 0 ? ` (${propostaSobMedida.descontoPercent}% OFF)` : ""}` : ""}</div>
           <h2 class="h-titulo">ESCOLHA O PLANO <span>IDEAL</span></h2>
-          <p class="sub">Planos mensais com acompanhamento contínuo e relatórios de desempenho, ou plano Vitalício com entrega definitiva do material.</p>
+          <p class="sub">${
+            propostaSobMedida
+              ? `Valores calibrados sob medida para a realidade da ${esc(ctx.nome)}, com acompanhamento contínuo ou entrega vitalícia.${propostaSobMedida.taxaSetup > 0 ? ` Taxa única de implantação: R$ ${propostaSobMedida.taxaSetup.toLocaleString("pt-BR")}.` : ""}`
+              : "Planos mensais com acompanhamento contínuo e relatórios de desempenho, ou plano Vitalício com entrega definitiva do material."
+          }</p>
         </div>
         <div class="planos4">
-          ${cfg.planos
+          ${planosExibicao
             .map(
               (p) => `<div class="plano ${p.destaque ? "destaque" : ""} ${p.id === "vitalicio" ? "vitalicio" : ""}">
             <div>

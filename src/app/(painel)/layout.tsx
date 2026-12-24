@@ -59,6 +59,7 @@ export default async function LayoutPainel({ children }: { children: React.React
     {
       nome: "Dinheiro",
       itens: [
+        { href: "/melhorias", nome: "Melhorias e contratos", icone: "aperto" as const },
         { href: "/cobrancas", nome: "Cobranças", icone: "cobrancas" as const },
         { href: "/custos", nome: "Custos", icone: "dinheiro" as const },
       ],
