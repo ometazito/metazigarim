@@ -73,10 +73,10 @@ export function Menu({
       <div aria-hidden className="hachura hachura-cheia pointer-events-none absolute inset-x-0 top-0 -z-10 h-[340px]" />
 
       <div className={`flex h-[72px] shrink-0 items-center gap-3 ${mini ? "justify-center px-0" : "px-5"}`}>
-        <Mascote tamanho={mini ? 36 : 38} ladrilho />
+        <img src="/metazito-logo.jpg" alt={nomeSistema} className={`${mini ? "h-9 w-9" : "h-10 w-10"} shrink-0 rounded-[11px] border border-linha object-cover`} />
         <span className={`menu-rotulo min-w-0 ${mini ? "hidden" : ""}`}>
           <span className="display block truncate text-[21px] leading-none tracking-[-0.035em]">{nomeSistema}</span>
-          <span className="mt-1 block text-[11px] font-medium text-tinta-3">prospecção aberta</span>
+          <span className="mt-1 block text-[11px] font-medium text-tinta-3">consultoria &amp; prospecção</span>
         </span>
       </div>
 
@@ -101,7 +101,7 @@ export function Menu({
         ) : (
           <div className="rounded-[14px] border border-linha bg-superficie/80 p-2.5 shadow-[var(--sombra)]">
             <div className="flex items-center gap-2.5 px-1">
-              <span className="display grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-tinta text-[13px] font-semibold text-fundo">{usuario.slice(0, 1).toUpperCase()}</span>
+              <img src="/metazito-logo.jpg" alt={usuario} className="h-8 w-8 shrink-0 rounded-[10px] border border-linha object-cover" />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-[13px] font-semibold">{usuario}</span>
                 <span className="block truncate text-[11px] text-tinta-3">{email}</span>
@@ -139,7 +139,7 @@ export function Menu({
 
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-linha bg-fundo/95 px-4 backdrop-blur lg:hidden">
         <span className="flex items-center gap-2.5">
-          <Mascote tamanho={30} ladrilho seguir={false} />
+          <img src="/metazito-logo.jpg" alt={nomeSistema} className="h-8 w-8 rounded-[9px] border border-linha object-cover" />
           <span className="display text-[18px] tracking-[-0.035em]">{nomeSistema}</span>
         </span>
         <button className="btn btn-linha btn-sm" onClick={() => setAberto(true)} aria-expanded={aberto} aria-controls="menu-movel">

@@ -68,6 +68,7 @@ type Props = {
 type Aba = "fotos" | "textos" | "visual" | "redes" | "modelo";
 
 const PALETAS = [
+  { nome: "Metazito Laranja", corPrincipal: "#f97316", corEscura: "#07080c", corFundo: "#0d0f14", corTexto: "#f8fafc" },
   { nome: "Azul Clínica", corPrincipal: "#1a5cff", corEscura: "#0b2a7a", corFundo: "#ffffff", corTexto: "#0d1630" },
   { nome: "Odonto Clean", corPrincipal: "#0284c7", corEscura: "#0c4a6e", corFundo: "#f8fcff", corTexto: "#0f172a" },
   { nome: "Esmeralda Saúde", corPrincipal: "#0f766e", corEscura: "#0b3b36", corFundo: "#f8faf9", corTexto: "#102320" },

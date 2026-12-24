@@ -31,27 +31,27 @@ export default async function LayoutPainel({ children }: { children: React.React
     {
       nome: "Operação",
       itens: [
-        { href: "/esteira", nome: "Esteira", icone: "esteira" as const },
         { href: "/rastro", nome: "Rastro", icone: "rastro" as const },
         { href: "/oportunidades", nome: "Oportunidades", icone: "alvo" as const },
-        { href: "/categorias", nome: "Categorias", icone: "fluxo" as const },
         { href: "/rastreamento", nome: "Rastreamento", icone: "cursor" as const },
+        { href: "/esteira", nome: "Esteira", icone: "esteira" as const },
+        { href: "/categorias", nome: "Categorias", icone: "fluxo" as const },
       ],
     },
     {
       nome: "Comercial",
       itens: [
-        { href: "/leads", nome: "Leads", icone: "usuarios" as const },
-        { href: "/inteligencia", nome: "Inteligência", icone: "atividade" as const },
         { href: "/conversas", nome: "Conversas", conta: naoLidas, icone: "conversas" as const },
-        { href: "/travas", nome: "Travas", icone: "escudo" as const },
+        { href: "/inteligencia", nome: "Inteligência", icone: "atividade" as const },
+        { href: "/leads", nome: "Leads", icone: "usuarios" as const },
+        { href: "/apresentacao", nome: "Apresentação", icone: "brilho" as const },
       ],
     },
     {
       nome: "Material",
       itens: [
         { href: "/previas", nome: "Prévias e modelos", icone: "previas" as const },
-        { href: "/apresentacao", nome: "Apresentação", icone: "brilho" as const },
+        { href: "/travas", nome: "Travas", icone: "escudo" as const },
         { href: "/skills", nome: "Skills dos agentes", icone: "skills" as const },
         { href: "/lista-negra", nome: "Lista negra", icone: "lista" as const },
       ],

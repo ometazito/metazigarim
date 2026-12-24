@@ -4,9 +4,10 @@ import { paginaSimples } from "@/lib/html-seguro";
 export const dynamic = "force-dynamic";
 
 /** Apresentação comercial completa em HTML/PDF personalizada para o cliente. */
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const html = await renderizarApresentacaoComercial(id);
+  const modo = new URL(req.url).searchParams.get("modo") === "aplicacao" ? "aplicacao" : "comercial";
+  const html = await renderizarApresentacaoComercial(id, modo);
   if (!html) {
     return new Response(paginaSimples("Apresentação não encontrada", "Este negócio não existe ou foi removido."), {
       status: 404,
