@@ -67,11 +67,23 @@ type Aba = "fotos" | "textos" | "visual" | "modelo";
 
 const PALETAS = [
   { nome: "Azul Clínica", corPrincipal: "#1a5cff", corEscura: "#0b2a7a", corFundo: "#ffffff", corTexto: "#0d1630" },
-  { nome: "Esmeralda", corPrincipal: "#0f766e", corEscura: "#0b3b36", corFundo: "#f8faf9", corTexto: "#102320" },
+  { nome: "Odonto Clean", corPrincipal: "#0284c7", corEscura: "#0c4a6e", corFundo: "#f8fcff", corTexto: "#0f172a" },
+  { nome: "Esmeralda Saúde", corPrincipal: "#0f766e", corEscura: "#0b3b36", corFundo: "#f8faf9", corTexto: "#102320" },
+  { nome: "Estética Rosé", corPrincipal: "#be185d", corEscura: "#4c0519", corFundo: "#fff9fb", corTexto: "#2b101b" },
   { nome: "Dourado Luxo", corPrincipal: "#b8860b", corEscura: "#1a1712", corFundo: "#faf8f3", corTexto: "#1c1914" },
+  { nome: "Advocacia Marinho", corPrincipal: "#1e3a8a", corEscura: "#0f172a", corFundo: "#f8f9fc", corTexto: "#0f172a" },
+  { nome: "Advocacia Vinho", corPrincipal: "#881337", corEscura: "#2d0713", corFundo: "#fdf9fa", corTexto: "#1f0e14" },
   { nome: "Terracota", corPrincipal: "#c2593f", corEscura: "#3b1d16", corFundo: "#fbf7f4", corTexto: "#261612" },
-  { nome: "Roxo Moderno", corPrincipal: "#7c3aed", corEscura: "#2e1065", corFundo: "#faf8ff", corTexto: "#1e1233" },
-  { nome: "Grafite", corPrincipal: "#18181b", corEscura: "#09090b", corFundo: "#ffffff", corTexto: "#18181b" },
+  { nome: "Roxo Criativo", corPrincipal: "#7c3aed", corEscura: "#2e1065", corFundo: "#faf8ff", corTexto: "#1e1233" },
+  { nome: "Grafite Minimal", corPrincipal: "#18181b", corEscura: "#09090b", corFundo: "#ffffff", corTexto: "#18181b" },
+  { nome: "Laranja Energia", corPrincipal: "#ea580c", corEscura: "#431407", corFundo: "#fffaf5", corTexto: "#27140c" },
+  { nome: "Pet & Vet", corPrincipal: "#16a34a", corEscura: "#14532d", corFundo: "#f7fdf9", corTexto: "#112619" },
+  { nome: "Gastronomia Café", corPrincipal: "#92400e", corEscura: "#291408", corFundo: "#fcf9f5", corTexto: "#241710" },
+  { nome: "Fitness Impacto", corPrincipal: "#dc2626", corEscura: "#111318", corFundo: "#fafafa", corTexto: "#111318" },
+  { nome: "Tech Índigo", corPrincipal: "#4f46e5", corEscura: "#1e1b4b", corFundo: "#f8f9ff", corTexto: "#13152a" },
+  { nome: "Barbearia Clássica", corPrincipal: "#a16207", corEscura: "#181410", corFundo: "#f7f4ef", corTexto: "#1c1917" },
+  { nome: "Imobiliária Sóbria", corPrincipal: "#334155", corEscura: "#0f172a", corFundo: "#f8fafc", corTexto: "#0f172a" },
+  { nome: "Oceano Turquesa", corPrincipal: "#0d9488", corEscura: "#134e4a", corFundo: "#f6fdfc", corTexto: "#0f2927" },
 ] as const;
 
 const CAMPOS_VARIAVEIS = [

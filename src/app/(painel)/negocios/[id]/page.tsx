@@ -1,5 +1,5 @@
 import { CampoCidade } from "@/components/campo-cidade";
-import { AtSign, Cloud, ExternalLink, Globe, MapPin, Paintbrush, Phone, Star } from "lucide-react";
+import { AtSign, BarChart3, Cloud, ExternalLink, FileCheck2, Globe, MapPin, Paintbrush, Phone, Star } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -8,11 +8,14 @@ import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
 import { Icone } from "@/components/icones";
+import { PainelNegocioIntel } from "@/components/painel-negocio-intel";
 import { Avatar, Campo, dataHora, quando, SeloEtapa } from "@/components/ui";
 import { ativo, enderecoPublico } from "@/lib/config";
 import { configPages } from "@/lib/cloudflare-pages";
 import { db } from "@/lib/db";
+import { lerGaleria } from "@/lib/estudio";
 import { AGENTES, brl, ETAPAS, MOTIVOS, NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
+import { calcularInteligencia, limparDigitos } from "@/lib/inteligencia";
 import { marcacoes, VARIAVEIS } from "@/lib/modelos";
 import { numeroLegivel } from "@/lib/telefone";
 
@@ -29,7 +32,19 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
     },
   });
   if (!n) notFound();
-  const [modelos, base, checkout, pages] = await Promise.all([db.modelo.findMany({ where: { ativo: true }, orderBy: { atualizadoEm: "desc" }, select: { id: true, nome: true, html: true } }), enderecoPublico(), ativo("checkout"), configPages()]);
+  const [modelos, base, checkout, pages, galeria] = await Promise.all([db.modelo.findMany({ where: { ativo: true }, orderBy: { atualizadoEm: "desc" }, select: { id: true, nome: true, html: true } }), enderecoPublico(), ativo("checkout"), configPages(), lerGaleria(n.id)]);
+  const intel = calcularInteligencia({
+    site: n.site,
+    instagram: n.instagram,
+    nota: n.nota,
+    avaliacoes: n.avaliacoes,
+    whatsapp: n.whatsapp,
+    telefone: n.telefone,
+    foto: n.foto || galeria.fotos[0]?.url,
+    endereco: n.endereco,
+  });
+  const primeiraPreviaAtiva = n.previas.find((p) => p.status !== "DESCARTADA");
+  const linkPreviaPrincipal = primeiraPreviaAtiva ? primeiraPreviaAtiva.linkPublico || `${base}/p/${primeiraPreviaAtiva.slug}` : null;
   const pagesLigado = !!pages;
   const padrao = new Set<string>(VARIAVEIS.map((v) => v.id));
   const listaModelos = modelos.map((m) => ({ id: m.id, nome: m.nome, extras: marcacoes(m.html).filter((v) => !padrao.has(v)) }));
@@ -83,6 +98,20 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
             <Link href={`/negocios/${n.id}/editar-site`} className="btn btn-linha">
               <Paintbrush className="h-4 w-4" /> Alterar site
             </Link>
+            <a href={`/diagnostico/${n.id}`} target="_blank" rel="noreferrer" className="btn btn-linha">
+              <FileCheck2 className="h-4 w-4" /> Diagnóstico
+            </a>
+            <a href={`/relatorio/${n.id}`} target="_blank" rel="noreferrer" className="btn btn-linha">
+              <BarChart3 className="h-4 w-4" /> Relatório mensal
+            </a>
+            <Gaveta rotulo="Notas" icone="livro" botao="btn btn-linha" titulo={`Notas · ${n.nome}`} descricao="Registre informações extras, retornos combinados ou detalhes do atendimento.">
+              <Form acao={anotar.bind(null, n.id)} limparAoSalvar fecharAoSalvar className="flex flex-col gap-4">
+                <Campo rotulo="Nova nota">
+                  <textarea name="texto" rows={4} className="campo" placeholder="Ex.: Falei com o responsável, pediu para retornar quinta às 14h com proposta de site..." required />
+                </Campo>
+                <Enviar className="btn btn-acao btn-lg">Salvar nota</Enviar>
+              </Form>
+            </Gaveta>
             <Gaveta rotulo="Cobrar" icone="cobrar" botao="btn btn-linha" titulo={`Cobrar ${n.nome}`} descricao={checkout ? "O link sai pelo checkout ligado." : "Ligue um checkout em Conexões antes."}>
               <Form acao={novaCobranca} fecharAoSalvar className="flex flex-col gap-4">
                 <input type="hidden" name="negocioId" value={n.id} />
@@ -305,6 +334,26 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
             </ul>
             {n.observacoes && <p className="mt-4 rounded-xl bg-rebaixo/60 px-3.5 py-3 text-[14px] text-tinta-2">{n.observacoes}</p>}
           </section>
+
+          <PainelNegocioIntel
+            negocioId={n.id}
+            nome={n.nome}
+            cidade={n.cidade}
+            categoria={n.categoria}
+            nota={n.nota}
+            avaliacoes={n.avaliacoes ?? 0}
+            whatsappDigitos={limparDigitos(n.whatsapp || n.telefone)}
+            tipoSite={intel.tipoSite}
+            linkDiagnostico={`${base}/diagnostico/${n.id}`}
+            linkPrevia={linkPreviaPrincipal}
+            score={intel.score}
+            opp={intel.opp}
+            cap={intel.cap}
+            temperatura={intel.temperatura}
+            lacunas={intel.lacunas}
+            motivos={intel.motivos}
+            infoInicial={galeria.info}
+          />
 
           {n.cobrancas.length > 0 && (
             <section className="caixa overflow-hidden">

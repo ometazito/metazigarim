@@ -202,6 +202,65 @@ function misturarSuave(hex: string): string {
   return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
 }
 
+function montarCssResponsivo(escala?: EstiloPersonalizado["escalaTexto"]): string {
+  const h1Mobile =
+    escala === "grande"
+      ? "clamp(30px, 8.8vw, 50px)"
+      : escala === "compacto"
+        ? "clamp(24px, 6.8vw, 38px)"
+        : "clamp(28px, 7.8vw, 44px)";
+  const h2Mobile =
+    escala === "grande"
+      ? "clamp(24px, 6.8vw, 38px)"
+      : escala === "compacto"
+        ? "clamp(20px, 5.4vw, 30px)"
+        : "clamp(22px, 6.2vw, 34px)";
+  return `<style id="garimpo-responsivo">
+.pv h1, .pv h2, .pv h3, h1, h2, h3 { overflow-wrap: break-word; word-break: break-word; max-width: 100%; }
+@media (max-width: 767px) {
+  .pv h1, .pv-topo h1, .cl-hero h1, .ed-hero h1, .bt-hero h1, h1 {
+    font-size: ${h1Mobile} !important;
+    line-height: 1.08 !important;
+    letter-spacing: -0.025em !important;
+    max-width: 100% !important;
+  }
+  .pv h2, .cl-h2, .cl-final h2, .ed-h2, .bt-h2, h2 {
+    font-size: ${h2Mobile} !important;
+    line-height: 1.12 !important;
+    max-width: 100% !important;
+  }
+  .pv h3, h3 {
+    font-size: clamp(18px, 5vw, 24px) !important;
+    line-height: 1.2 !important;
+  }
+  .pv-funcao, .cl-funcao, .ed-funcao, .bt-funcao {
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+  }
+  .pv p, .pv blockquote, .pv summary, .pv a, .pv figcaption {
+    overflow-wrap: break-word !important;
+    max-width: 100%;
+  }
+  .cl-hero, .ed-hero, .bt-hero { overflow-x: clip; }
+}
+</style>`;
+}
+
+function ajustarLetrasH1(html: string): string {
+  // Recalcula --letras dinamicamente nos títulos <h1> para que nomes longos ou textos editados nunca estourem a tela
+  return html.replace(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/gi, (match, attrs: string, inner: string) => {
+    const texto = extrairTextoVisivel(inner);
+    if (!texto) return match;
+    const palavras = texto.split(/\s+/).filter(Boolean);
+    const maiorPalavra = Math.max(...palavras.map((w) => w.length), 6);
+    const letras = Math.min(22, Math.max(maiorPalavra + 1, Math.ceil(texto.length * 0.42)));
+    if (/--letras\s*:\s*\d+/i.test(attrs)) {
+      return `<h1${attrs.replace(/--letras\s*:\s*\d+/i, `--letras:${letras}`)}>${inner}</h1>`;
+    }
+    return match;
+  });
+}
+
 function montarCssPersonalizado(estilo?: EstiloPersonalizado, cssExtra?: string): string {
   const regras: string[] = [];
   const vars: string[] = [];
@@ -253,9 +312,9 @@ function montarCssPersonalizado(estilo?: EstiloPersonalizado, cssExtra?: string)
   }
 
   if (estilo?.escalaTexto === "grande") {
-    regras.push(`html { font-size: 112% !important; }`);
+    regras.push(`@media (min-width: 768px) { html { font-size: 112% !important; } }`);
   } else if (estilo?.escalaTexto === "compacto") {
-    regras.push(`html { font-size: 92% !important; }`);
+    regras.push(`@media (min-width: 768px) { html { font-size: 92% !important; } }`);
   }
 
   if (cssExtra && cssExtra.trim()) {
@@ -321,13 +380,16 @@ export function aplicarPersonalizacao(html: string, p: PersonalizacaoSite | null
     });
   }
 
-  // 3. Estilo e CSS extra
+  // 3. Recalcula --letras no H1 após substituições de texto + injeta responsividade mobile e estilo personalizado
+  out = ajustarLetrasH1(out);
+  const responsivoTag = montarCssResponsivo(p.estilo?.escalaTexto);
   const styleTag = montarCssPersonalizado(p.estilo, p.cssExtra);
-  if (styleTag) {
+  const blocoCss = [responsivoTag, styleTag].filter(Boolean).join("\n");
+  if (blocoCss) {
     if (/<\/head>/i.test(out)) {
-      out = out.replace(/<\/head>/i, `${styleTag}\n</head>`);
+      out = out.replace(/<\/head>/i, `${blocoCss}\n</head>`);
     } else {
-      out = `${styleTag}\n${out}`;
+      out = `${blocoCss}\n${out}`;
     }
   }
 
