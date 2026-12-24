@@ -267,6 +267,28 @@ export async function descobrirPlataformasDaEmpresa(input: {
     /* busca externa opcional */
   }
 
+  // 3. Busca específica de CNPJ público se ainda não encontrou no site/busca anterior
+  if (!cnpjDetectado) {
+    try {
+      const qCnpj = `"${input.nome}" ${input.cidade ?? ""} cnpj`.trim();
+      const rC = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(qCnpj)}`, {
+        headers: {
+          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "accept-language": "pt-BR,pt;q=0.9",
+        },
+        signal: AbortSignal.timeout(8_000),
+        cache: "no-store",
+      });
+      if (rC.ok) {
+        const htmlC = await rC.text();
+        const cnpjs = htmlC.match(RE_CNPJ);
+        if (cnpjs?.[0]) cnpjDetectado = cnpjs[0];
+      }
+    } catch {
+      /* opcional */
+    }
+  }
+
   return {
     plataformas: [...plataformasMap.values()].slice(0, 12),
     emails: [...emailsSet].slice(0, 5),

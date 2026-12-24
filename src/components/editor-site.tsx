@@ -13,6 +13,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Share2,
   Smartphone,
   Sparkles,
   Trash2,
@@ -29,6 +30,7 @@ import {
   extrairSlotsTexto,
   type EstiloPersonalizado,
   type PersonalizacaoSite,
+  type RedesSociaisSite,
   type SlotImagem,
   type SlotTexto,
 } from "@/lib/personalizacao";
@@ -63,7 +65,7 @@ type Props = {
   galeriaInicial: GaleriaNegocio;
 };
 
-type Aba = "fotos" | "textos" | "visual" | "modelo";
+type Aba = "fotos" | "textos" | "visual" | "redes" | "modelo";
 
 const PALETAS = [
   { nome: "Azul Clínica", corPrincipal: "#1a5cff", corEscura: "#0b2a7a", corFundo: "#ffffff", corTexto: "#0d1630" },
@@ -154,6 +156,25 @@ export function EditorSite({ negocio, baseUrl, modelos, previas: previasIniciais
 
   function atualizarEstilo(parcial: Partial<EstiloPersonalizado>) {
     atualizar((old) => ({ ...old, estilo: { ...(old.estilo ?? {}), ...parcial } }));
+  }
+
+  function atualizarRedes(parcial: Partial<RedesSociaisSite>) {
+    atualizar((old) => ({ ...old, redes: { ...(old.redes ?? {}), ...parcial } }));
+  }
+
+  function preencherRedesDaPesquisa() {
+    const plats = galeria.info.plataformas ?? [];
+    const achar = (tipo: string) => plats.find((p) => p.tipo === tipo)?.url ?? "";
+    atualizarRedes({
+      instagram: personalizacao.redes?.instagram || achar("instagram") || negocio.instagram || "",
+      facebook: personalizacao.redes?.facebook || achar("facebook") || "",
+      tiktok: personalizacao.redes?.tiktok || achar("tiktok") || "",
+      youtube: personalizacao.redes?.youtube || achar("youtube") || "",
+      linkedin: personalizacao.redes?.linkedin || achar("linkedin") || "",
+      linkAvaliarGoogle: personalizacao.redes?.linkAvaliarGoogle || negocio.linkMaps || "",
+      mostrarAvaliacaoGoogle: true,
+    });
+    setAviso({ tipo: "ok", texto: "Redes sociais e link de avaliação do Google preenchidos automaticamente!" });
   }
 
   function definirImagemSlot(indice: number, url: string) {
@@ -492,12 +513,13 @@ export function EditorSite({ negocio, baseUrl, modelos, previas: previasIniciais
       <div className="grid gap-4 lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start">
         {/* Coluna esquerda: ferramentas */}
         <aside className="caixa flex flex-col overflow-hidden">
-          <nav className="grid grid-cols-4 border-b border-linha bg-rebaixo/40 text-[12px] font-semibold">
+          <nav className="grid grid-cols-5 border-b border-linha bg-rebaixo/40 text-[11px] font-semibold">
             {(
               [
                 { id: "fotos", rotulo: "Fotos", icone: ImageIcon },
                 { id: "textos", rotulo: "Textos", icone: Type },
                 { id: "visual", rotulo: "Cores", icone: Palette },
+                { id: "redes", rotulo: "Redes", icone: Share2 },
                 { id: "modelo", rotulo: "Modelo", icone: Layers },
               ] as const
             ).map((item) => {
@@ -878,7 +900,62 @@ export function EditorSite({ negocio, baseUrl, modelos, previas: previasIniciais
               </div>
             )}
 
-            {/* ABA 4: MODELO / NOVA PRÉVIA / AVANÇADO */}
+            {/* ABA 4: REDES SOCIAIS & AVALIAÇÃO GOOGLE (CARTÃO DIGITAL) */}
+            {aba === "redes" && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl border border-linha bg-rebaixo/30 p-3.5">
+                  <p className="text-[13px] font-semibold">Redes sociais e Avaliação no Google</p>
+                  <p className="mt-0.5 text-[12px] text-tinta-3">
+                    Transforme o site num cartão de visita digital completo e incentive clientes a avaliarem a empresa no Google Maps.
+                  </p>
+                  <button type="button" onClick={preencherRedesDaPesquisa} className="btn btn-acao btn-sm mt-3">
+                    <Sparkles className="h-3.5 w-3.5" /> Puxar links encontrados
+                  </button>
+                </div>
+
+                <label className="flex items-center gap-2.5 rounded-xl border border-linha px-3.5 py-2.5 text-[13px] font-medium">
+                  <input
+                    type="checkbox"
+                    checked={personalizacao.redes?.mostrarAvaliacaoGoogle !== false}
+                    onChange={(e) => atualizarRedes({ mostrarAvaliacaoGoogle: e.target.checked })}
+                    className="h-4 w-4 accent-[var(--acao)]"
+                  />
+                  Mostrar bloco &quot;Avaliar no Google ★&quot; no site
+                </label>
+
+                <label className="flex flex-col gap-1 text-[12px] font-medium text-tinta-2">
+                  Link do Google Maps / Avaliação
+                  <input
+                    value={personalizacao.redes?.linkAvaliarGoogle ?? ""}
+                    onChange={(e) => atualizarRedes({ linkAvaliarGoogle: e.target.value })}
+                    placeholder={negocio.linkMaps || "https://g.page/r/.../review"}
+                    className="campo h-9 text-[13px]"
+                  />
+                </label>
+
+                {(
+                  [
+                    { chave: "instagram", rotulo: "Instagram", ph: "@empresa ou https://instagram.com/..." },
+                    { chave: "facebook", rotulo: "Facebook", ph: "https://facebook.com/..." },
+                    { chave: "tiktok", rotulo: "TikTok", ph: "@empresa ou https://tiktok.com/@..." },
+                    { chave: "youtube", rotulo: "YouTube", ph: "https://youtube.com/@..." },
+                    { chave: "linkedin", rotulo: "LinkedIn", ph: "https://linkedin.com/company/..." },
+                  ] as const
+                ).map((r) => (
+                  <label key={r.chave} className="flex flex-col gap-1 text-[12px] font-medium text-tinta-2">
+                    {r.rotulo}
+                    <input
+                      value={personalizacao.redes?.[r.chave] ?? ""}
+                      onChange={(e) => atualizarRedes({ [r.chave]: e.target.value })}
+                      placeholder={r.ph}
+                      className="campo h-9 text-[13px]"
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+
+            {/* ABA 5: MODELO / NOVA PRÉVIA / AVANÇADO */}
             {aba === "modelo" && (
               <div className="flex flex-col gap-5">
                 <div className="rounded-xl border border-linha bg-rebaixo/30 p-3.5">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Globe, MapPin, Phone, Search, Star } from "lucide-react";
+import { AtSign, Check, Globe, MapPin, Phone, Search, Star } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
@@ -54,6 +54,15 @@ export function BuscaRastro() {
   const [termo, setTermo] = useState("");
   const [limite, setLimite] = useState("5");
   const [semSite, setSemSite] = useState(false);
+  const [semInstagram, setSemInstagram] = useState(false);
+  const [soCelular, setSoCelular] = useState(false);
+
+  const lugaresVisiveis = (estado?.lugares ?? []).filter((l) => {
+    if (semSite && temSiteProprio(l.site)) return false;
+    if (semInstagram && /instagram\.com/i.test(l.site ?? "")) return false;
+    if (soCelular && !(l.telefone && /9\d{4}[-\s]?\d{4}/.test(l.telefone))) return false;
+    return true;
+  });
   return (
     <form action={buscar}>
       <div className="caixa p-2">
@@ -102,6 +111,36 @@ export function BuscaRastro() {
           </button>
         )}
         {modo === "tipo" && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={semInstagram}
+            onClick={() => setSemInstagram((v) => !v)}
+            className={`inline-flex items-center gap-2.5 rounded-full border py-1 pl-1.5 pr-3.5 text-[13px] font-semibold transition-colors ${semInstagram ? "border-acao bg-acao-suave text-acao" : "border-linha bg-superficie text-tinta-2 hover:border-linha-forte"}`}
+          >
+            <span className={`relative h-5 w-9 rounded-full transition-colors ${semInstagram ? "bg-acao" : "bg-linha-forte"}`}>
+              <span className={`absolute left-0 top-[2px] h-4 w-4 rounded-full shadow-sm transition-transform ${semInstagram ? "translate-x-[18px] bg-[var(--acao-texto)]" : "translate-x-[2px] bg-white"}`} />
+            </span>
+            <AtSign className="h-3.5 w-3.5" />
+            Sem Instagram
+          </button>
+        )}
+        {modo === "tipo" && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={soCelular}
+            onClick={() => setSoCelular((v) => !v)}
+            className={`inline-flex items-center gap-2.5 rounded-full border py-1 pl-1.5 pr-3.5 text-[13px] font-semibold transition-colors ${soCelular ? "border-acao bg-acao-suave text-acao" : "border-linha bg-superficie text-tinta-2 hover:border-linha-forte"}`}
+          >
+            <span className={`relative h-5 w-9 rounded-full transition-colors ${soCelular ? "bg-acao" : "bg-linha-forte"}`}>
+              <span className={`absolute left-0 top-[2px] h-4 w-4 rounded-full shadow-sm transition-transform ${soCelular ? "translate-x-[18px] bg-[var(--acao-texto)]" : "translate-x-[2px] bg-white"}`} />
+            </span>
+            <Phone className="h-3.5 w-3.5" />
+            Com celular
+          </button>
+        )}
+        {modo === "tipo" && (
           <div className="inline-flex items-center gap-1 text-[13px] text-tinta-3">
             Trazer
             {["3", "5", "10", "20"].map((n) => (
@@ -133,7 +172,8 @@ export function BuscaRastro() {
       {estado?.lugares && estado.lugares.length > 0 && (
         <>
           <p className="mb-4 mt-10 text-[14px] text-tinta-3">
-            <b className="font-semibold text-tinta">{estado.lugares.length}</b> {estado.lugares.length === 1 ? "lugar" : "lugares"} · {estado.lugares.filter((l) => !temSiteProprio(l.site)).length} sem site próprio
+            <b className="font-semibold text-tinta">{lugaresVisiveis.length}</b> {lugaresVisiveis.length === 1 ? "lugar" : "lugares"}
+            {lugaresVisiveis.length !== estado.lugares.length ? ` (de ${estado.lugares.length} filtrados)` : ""} · {lugaresVisiveis.filter((l) => !temSiteProprio(l.site)).length} sem site próprio
             {estado.fontes && estado.fontes.length > 0 && (
               <>
                 {" "}· de{" "}
@@ -157,7 +197,7 @@ export function BuscaRastro() {
             ) : null}
           </p>
           <ul className="escalonado grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {estado.lugares.map((l) => (
+            {lugaresVisiveis.map((l) => (
               <Cartao key={l.placeId ?? l.nome} lugar={l} cidade={cidade} />
             ))}
           </ul>

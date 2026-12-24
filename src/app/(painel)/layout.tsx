@@ -23,15 +23,26 @@ export default async function LayoutPainel({ children }: { children: React.React
   ]);
   const grupos = [
     {
-      nome: "Operação",
+      nome: "Início",
       itens: [
         { href: "/", nome: "Visão geral", icone: "visao" as const },
+      ],
+    },
+    {
+      nome: "Operação",
+      itens: [
         { href: "/esteira", nome: "Esteira", icone: "esteira" as const },
         { href: "/rastro", nome: "Rastro", icone: "rastro" as const },
         { href: "/oportunidades", nome: "Oportunidades", icone: "alvo" as const },
+        { href: "/categorias", nome: "Categorias", icone: "fluxo" as const },
+        { href: "/rastreamento", nome: "Rastreamento", icone: "cursor" as const },
+      ],
+    },
+    {
+      nome: "Comercial",
+      itens: [
         { href: "/leads", nome: "Leads", icone: "usuarios" as const },
         { href: "/inteligencia", nome: "Inteligência", icone: "atividade" as const },
-        { href: "/rastreamento", nome: "Rastreamento", icone: "cursor" as const },
         { href: "/conversas", nome: "Conversas", conta: naoLidas, icone: "conversas" as const },
         { href: "/travas", nome: "Travas", icone: "escudo" as const },
       ],
@@ -40,6 +51,7 @@ export default async function LayoutPainel({ children }: { children: React.React
       nome: "Material",
       itens: [
         { href: "/previas", nome: "Prévias e modelos", icone: "previas" as const },
+        { href: "/apresentacao", nome: "Apresentação", icone: "brilho" as const },
         { href: "/skills", nome: "Skills dos agentes", icone: "skills" as const },
         { href: "/lista-negra", nome: "Lista negra", icone: "lista" as const },
       ],
@@ -57,6 +69,7 @@ export default async function LayoutPainel({ children }: { children: React.React
         { href: "/conexoes", nome: "Conexões", icone: "conexoes" as const },
         { href: "/chaves", nome: "API e chaves", icone: "chaves" as const },
         { href: "/conta", nome: "Conta e sistema", icone: "conta" as const },
+        { href: "/tutorial", nome: "Tutorial", icone: "livro" as const },
       ],
     },
     {

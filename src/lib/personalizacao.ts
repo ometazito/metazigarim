@@ -16,6 +16,16 @@ export type EstiloPersonalizado = {
   escalaTexto?: "normal" | "grande" | "compacto";
 };
 
+export type RedesSociaisSite = {
+  instagram?: string;
+  facebook?: string;
+  tiktok?: string;
+  youtube?: string;
+  linkedin?: string;
+  linkAvaliarGoogle?: string;
+  mostrarAvaliacaoGoogle?: boolean;
+};
+
 export type PersonalizacaoSite = {
   variaveis?: Record<string, string>;
   estilo?: EstiloPersonalizado;
@@ -23,6 +33,7 @@ export type PersonalizacaoSite = {
   imagens?: Record<string, string>;
   /** Substituições de texto por índice do bloco de texto editável (ex.: { "0": "Novo título" }). */
   textos?: Record<string, string>;
+  redes?: RedesSociaisSite;
   cssExtra?: string;
 };
 
@@ -82,6 +93,9 @@ export function gravarPersonalizacao(
     limpo.textos = Object.fromEntries(
       Object.entries(personalizacao.textos).filter(([, v]) => typeof v === "string"),
     );
+  }
+  if (personalizacao.redes && Object.keys(personalizacao.redes).length) {
+    limpo.redes = personalizacao.redes;
   }
   if (personalizacao.cssExtra && personalizacao.cssExtra.trim()) {
     limpo.cssExtra = personalizacao.cssExtra;
@@ -339,10 +353,79 @@ function substituirSrcImg(tag: string, novaUrl: string): string {
   return out;
 }
 
-/** Aplica imagens, textos, cores e estilo sobre o HTML já preenchido da prévia. */
-export function aplicarPersonalizacao(html: string, p: PersonalizacaoSite | null | undefined): string {
-  if (!p) return html;
+function normalizarUrlRede(raw: string | undefined, prefixo: string): string | null {
+  if (!raw || !raw.trim()) return null;
+  const v = raw.trim();
+  if (/^https?:\/\//i.test(v)) return v;
+  const limpo = v.replace(/^@/, "");
+  return `${prefixo}${limpo}`;
+}
+
+function aplicarRodapeMetazitoEExtras(html: string, p: PersonalizacaoSite | null | undefined): string {
   let out = html;
+
+  // 1. Remove créditos de bancos de imagens ilustrativas (Pexels) e substitui por assinatura oficial Metazito
+  const assinatura = `<p class="mz-credito" style="margin-top:10px;font-size:13px;opacity:.75">Site criado por <strong>Metazito</strong></p>`;
+  const rePexels = /<p[^>]*>\s*Imagens ilustrativas[^<]*<\/p>/gi;
+  if (rePexels.test(out)) {
+    out = out.replace(rePexels, assinatura);
+  } else if (/<\/footer>/i.test(out) && !/Site criado por/i.test(out)) {
+    out = out.replace(/<\/footer>/i, `${assinatura}</footer>`);
+  }
+
+  // 2. Bloco opcional de Avaliação no Google + Redes Sociais (cartão de visita digital)
+  const redes = p?.redes;
+  const links: { nome: string; url: string; cor: string }[] = [];
+  const ig = normalizarUrlRede(redes?.instagram, "https://instagram.com/");
+  const fb = normalizarUrlRede(redes?.facebook, "https://facebook.com/");
+  const tt = normalizarUrlRede(redes?.tiktok, "https://tiktok.com/@");
+  const yt = normalizarUrlRede(redes?.youtube, "https://youtube.com/@");
+  const li = normalizarUrlRede(redes?.linkedin, "https://linkedin.com/company/");
+  if (ig) links.push({ nome: "Instagram", url: ig, cor: "#E1306C" });
+  if (fb) links.push({ nome: "Facebook", url: fb, cor: "#1877F2" });
+  if (tt) links.push({ nome: "TikTok", url: tt, cor: "#111111" });
+  if (yt) links.push({ nome: "YouTube", url: yt, cor: "#FF0000" });
+  if (li) links.push({ nome: "LinkedIn", url: li, cor: "#0A66C2" });
+
+  const linkGoogle = redes?.linkAvaliarGoogle?.trim();
+  const mostrarGoogle = redes?.mostrarAvaliacaoGoogle !== false && Boolean(linkGoogle);
+
+  if (links.length || mostrarGoogle) {
+    const bloco = `<section id="redes-avaliacao" style="max-width:1120px;margin:28px auto 12px;padding:28px 20px;border-radius:28px;border:1px solid rgba(13,22,48,.1);background:rgba(13,22,48,.03);text-align:center;font-family:inherit">
+${
+  mostrarGoogle && linkGoogle
+    ? `<div style="margin-bottom:${links.length ? "22px" : "0"}"><p style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;opacity:.65;margin:0 0 6px">Sua opinião faz diferença</p><h3 style="font-size:24px;margin:0 0 12px">Gostou do nosso atendimento? Avalie no Google</h3><a href="${escaparAttr(linkGoogle)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:999px;background:#f5a524;color:#111318;font-weight:800;font-size:15px;text-decoration:none">★★★★★ Avaliar no Google</a></div>`
+    : ""
+}
+${
+  links.length
+    ? `<div><p style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;opacity:.65;margin:0 0 12px">Nossas redes sociais</p><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px">${links
+        .map(
+          (l) =>
+            `<a href="${escaparAttr(l.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:${l.cor};color:#fff;font-weight:700;font-size:14px;text-decoration:none">${escaparTexto(l.nome)} ↗</a>`,
+        )
+        .join("")}</div></div>`
+    : ""
+}
+</section>`;
+    if (/<footer\b/i.test(out)) {
+      out = out.replace(/<footer\b/i, `${bloco}\n<footer`);
+    } else if (/<\/body>/i.test(out)) {
+      out = out.replace(/<\/body>/i, `${bloco}\n</body>`);
+    }
+  }
+
+  return out;
+}
+
+/** Aplica imagens, textos, cores, rodapé Metazito e extras sobre o HTML já preenchido da prévia. */
+export function aplicarPersonalizacao(html: string, p: PersonalizacaoSite | null | undefined): string {
+  let out = aplicarRodapeMetazitoEExtras(html, p);
+  if (!p) {
+    out = ajustarLetrasH1(out);
+    const resp = montarCssResponsivo();
+    return /<\/head>/i.test(out) ? out.replace(/<\/head>/i, `${resp}\n</head>`) : `${resp}\n${out}`;
+  }
 
   // 1. Imagens
   const imgs = p.imagens ?? {};

@@ -40,7 +40,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ negocio
       const buf = Buffer.from(await arq.arrayBuffer());
       const rotulo = arq.name.replace(/\.[^.]+$/, "").slice(0, 60) || "Upload";
       const foto = await salvarFotoGaleria(negocioId, buf, { mime: arq.type, origem: "upload", rotulo });
-      salvas.push(foto);
+      if (foto) salvas.push(foto);
+      else erros.push(`${arq.name}: foto duplicada (já está na galeria)`);
     } catch (e) {
       erros.push(`${arq.name}: ${e instanceof Error ? e.message : "erro ao salvar"}`);
     }

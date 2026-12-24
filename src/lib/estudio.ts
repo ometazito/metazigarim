@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -10,6 +10,8 @@ export type FotoGaleria = {
   url: string;
   origem: "upload" | "maps" | "instagram";
   rotulo?: string;
+  hash?: string;
+  urlOrigem?: string;
   criadoEm: string;
 };
 
@@ -103,8 +105,20 @@ export async function lerGaleria(negocioId: string): Promise<GaleriaNegocio> {
   try {
     const raw = await readFile(caminhoMeta(negocioId), "utf8");
     const parsed = JSON.parse(raw) as Partial<GaleriaNegocio>;
+    const fotosOriginais = Array.isArray(parsed.fotos) ? parsed.fotos : [];
+    // Garante que fotos duplicadas (por hash ou urlOrigem) nunca apareçam repetidas
+    const vistosHash = new Set<string>();
+    const vistosUrl = new Set<string>();
+    const fotosUnicas: FotoGaleria[] = [];
+    for (const f of fotosOriginais) {
+      if (f.hash && vistosHash.has(f.hash)) continue;
+      if (f.urlOrigem && vistosUrl.has(f.urlOrigem)) continue;
+      if (f.hash) vistosHash.add(f.hash);
+      if (f.urlOrigem) vistosUrl.add(f.urlOrigem);
+      fotosUnicas.push(f);
+    }
     return {
-      fotos: Array.isArray(parsed.fotos) ? parsed.fotos : [],
+      fotos: fotosUnicas,
       info: parsed.info && typeof parsed.info === "object" ? parsed.info : {},
     };
   } catch {
@@ -131,13 +145,37 @@ function detectarExtPorBytes(buf: Buffer): string | null {
 export async function salvarFotoGaleria(
   negocioId: string,
   dados: Buffer,
-  opts: { mime?: string; origem: FotoGaleria["origem"]; rotulo?: string },
-): Promise<FotoGaleria> {
+  opts: { mime?: string; origem: FotoGaleria["origem"]; rotulo?: string; urlOrigem?: string },
+): Promise<FotoGaleria | null> {
   if (dados.length === 0 || dados.length > 10 * 1024 * 1024) {
     throw new Error("A imagem precisa ter entre 1 byte e 10 MB.");
   }
   const ext = detectarExtPorBytes(dados) ?? (opts.mime ? EXT_POR_MIME[opts.mime.toLowerCase().split(";")[0].trim()] : null);
   if (!ext) throw new Error("Formato de imagem não suportado. Use JPG, PNG, WebP ou GIF.");
+
+  const hash = createHash("sha256").update(dados).digest("hex").slice(0, 24);
+  const galeria = await lerGaleria(negocioId);
+
+  // Evita salvar foto repetida (mesmo conteúdo SHA-256 ou mesma URL de origem)
+  if (galeria.fotos.some((f) => f.hash === hash || (opts.urlOrigem && f.urlOrigem === opts.urlOrigem))) {
+    return null;
+  }
+
+  // Também checa hashes de fotos antigas que ainda não tinham hash salvo
+  for (const f of galeria.fotos) {
+    if (!f.hash && arquivoImagemValido(f.arquivo)) {
+      try {
+        const b = await readFile(path.join(pastaNegocio(negocioId), f.arquivo));
+        f.hash = createHash("sha256").update(b).digest("hex").slice(0, 24);
+        if (f.hash === hash) {
+          await salvarGaleria(negocioId, galeria);
+          return null;
+        }
+      } catch {
+        /* ok */
+      }
+    }
+  }
 
   const pasta = pastaNegocio(negocioId);
   await mkdir(pasta, { recursive: true });
@@ -152,10 +190,11 @@ export async function salvarFotoGaleria(
     url: `/p/midia/${encodeURIComponent(negocioId)}/${encodeURIComponent(arquivo)}`,
     origem: opts.origem,
     rotulo: opts.rotulo?.slice(0, 80),
+    hash,
+    urlOrigem: opts.urlOrigem,
     criadoEm: new Date().toISOString(),
   };
 
-  const galeria = await lerGaleria(negocioId);
   galeria.fotos = [foto, ...galeria.fotos].slice(0, 60);
   await salvarGaleria(negocioId, galeria);
   return foto;
@@ -192,8 +231,11 @@ export async function baixarFotoParaGaleria(
   rotulo?: string,
 ): Promise<FotoGaleria | null> {
   if (!/^https?:\/\//i.test(urlRemota)) return null;
+  const urlNorm = urlRemota.trim().split("#")[0]!;
+  const galeria = await lerGaleria(negocioId);
+  if (galeria.fotos.some((f) => f.urlOrigem === urlNorm)) return null;
   try {
-    const r = await fetch(urlRemota, {
+    const r = await fetch(urlNorm, {
       headers: {
         "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
         accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
@@ -205,7 +247,7 @@ export async function baixarFotoParaGaleria(
     const arr = await r.arrayBuffer();
     const buf = Buffer.from(arr);
     if (buf.length < 1500) return null; // ignora pixels/ícones minúsculos
-    return await salvarFotoGaleria(negocioId, buf, { mime: r.headers.get("content-type") ?? undefined, origem, rotulo });
+    return await salvarFotoGaleria(negocioId, buf, { mime: r.headers.get("content-type") ?? undefined, origem, rotulo, urlOrigem: urlNorm });
   } catch {
     return null;
   }

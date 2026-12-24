@@ -1,5 +1,5 @@
 import { CampoCidade } from "@/components/campo-cidade";
-import { AtSign, BarChart3, Cloud, ExternalLink, FileCheck2, Globe, MapPin, Paintbrush, Phone, Star } from "lucide-react";
+import { AtSign, BarChart3, Cloud, ExternalLink, FileCheck2, Globe, MapPin, Paintbrush, Phone, Presentation, Star } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -103,6 +103,9 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
             </a>
             <a href={`/relatorio/${n.id}`} target="_blank" rel="noreferrer" className="btn btn-linha">
               <BarChart3 className="h-4 w-4" /> Relatório mensal
+            </a>
+            <a href={`/apresentacao/${n.id}`} target="_blank" rel="noreferrer" className="btn btn-linha">
+              <Presentation className="h-4 w-4" /> Apresentação
             </a>
             <Gaveta rotulo="Notas" icone="livro" botao="btn btn-linha" titulo={`Notas · ${n.nome}`} descricao="Registre informações extras, retornos combinados ou detalhes do atendimento.">
               <Form acao={anotar.bind(null, n.id)} limparAoSalvar fecharAoSalvar className="flex flex-col gap-4">
