@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { integracao } from "@/lib/config";
 import { db } from "@/lib/db";
 import { baixarFotoParaGaleria, idNegocioValido, lerGaleria, salvarGaleria, type AvaliacaoMaps } from "@/lib/estudio";
+import { consultarCnpjPublico, descobrirPlataformasDaEmpresa } from "@/lib/pesquisa-empresa";
 import { usuarioAtual } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ async function tentarInstagramPublico(handleRaw: string | null | undefined): Pro
   }
 }
 
-export async function POST(_: Request, { params }: { params: Promise<{ negocioId: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ negocioId: string }> }) {
   if (!(await usuarioAtual())) return NextResponse.json({ erro: "Faça login." }, { status: 401 });
   const { negocioId } = await params;
   if (!idNegocioValido(negocioId)) return NextResponse.json({ erro: "Negócio inválido." }, { status: 400 });
@@ -47,73 +48,118 @@ export async function POST(_: Request, { params }: { params: Promise<{ negocioId
   const negocio = await db.negocio.findUnique({ where: { id: negocioId } });
   if (!negocio) return NextResponse.json({ erro: "Negócio não encontrado." }, { status: 404 });
 
+  const body = (await req.json().catch(() => ({}))) as { cnpj?: string };
+
   const cfg = await integracao("rastro", "rastro");
   const base = String(cfg?.url || process.env.RASTRO_URL || "").replace(/\/+$/, "");
   const token = String(cfg?.token || process.env.RASTRO_TOKEN || "");
 
-  if (!base) {
-    return NextResponse.json({ erro: "O serviço Rastro não está configurado. Verifique em Conexões → Rastro." }, { status: 503 });
-  }
-
+  // 1. Executa em paralelo: Google Maps (Rastro) + Descoberta multi-plataforma (site + busca aberta)
   let rastroDados: RespostaRastro = {};
   let avisoRastro: string | null = null;
-  try {
-    const r = await fetch(`${base}/enriquecer`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-rastro-token": token },
-      body: JSON.stringify({
-        nome: negocio.nome,
-        cidade: negocio.cidade,
-        linkMaps: negocio.linkMaps,
-        maxFotos: 8,
-      }),
-      signal: AbortSignal.timeout(90_000),
-      cache: "no-store",
-    });
-    rastroDados = (await r.json().catch(() => ({}))) as RespostaRastro;
-    if (!r.ok) {
-      avisoRastro = rastroDados.detalhe || rastroDados.motivo || `Rastro retornou ${r.status}.`;
-    }
-  } catch {
-    avisoRastro = "Não foi possível conectar ao Rastro agora. Verifique se o serviço está no ar.";
-  }
+
+  const promRastro = base
+    ? fetch(`${base}/enriquecer`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-rastro-token": token },
+        body: JSON.stringify({
+          nome: negocio.nome,
+          cidade: negocio.cidade,
+          linkMaps: negocio.linkMaps,
+          maxFotos: 8,
+        }),
+        signal: AbortSignal.timeout(90_000),
+        cache: "no-store",
+      })
+        .then(async (r) => {
+          rastroDados = (await r.json().catch(() => ({}))) as RespostaRastro;
+          if (!r.ok) avisoRastro = rastroDados.detalhe || rastroDados.motivo || `Rastro retornou ${r.status}.`;
+        })
+        .catch(() => {
+          avisoRastro = "Rastro indisponível no momento; demais canais foram pesquisados.";
+        })
+    : Promise.resolve().then(() => {
+        avisoRastro = "Rastro não configurado.";
+      });
+
+  const [descoberta] = await Promise.all([
+    descobrirPlataformasDaEmpresa({
+      nome: negocio.nome,
+      cidade: negocio.cidade,
+      site: negocio.site,
+      instagram: negocio.instagram,
+    }),
+    promRastro,
+  ]);
 
   let fotosAdicionadas = 0;
+
+  // Fotos do Google Maps
   const urlsMaps = Array.isArray(rastroDados.fotos) ? rastroDados.fotos : [];
   for (let i = 0; i < urlsMaps.length; i++) {
     const salva = await baixarFotoParaGaleria(negocioId, urlsMaps[i]!, "maps", `Google Maps ${i + 1}`);
     if (salva) fotosAdicionadas++;
   }
 
-  // Tenta também puxar foto/bio pública do Instagram se cadastrado (falha silenciosamente se bloqueado)
-  const ig = await tentarInstagramPublico(negocio.instagram);
+  // Fotos do site oficial (se encontradas)
+  for (let i = 0; i < descoberta.imagensSite.length; i++) {
+    const salva = await baixarFotoParaGaleria(negocioId, descoberta.imagensSite[i]!, "maps", `Site ${i + 1}`);
+    if (salva) fotosAdicionadas++;
+  }
+
+  // Instagram descoberto ou cadastrado
+  const igPlat = descoberta.plataformas.find((p) => p.tipo === "instagram");
+  const handleIg = negocio.instagram || igPlat?.url || null;
+  const ig = await tentarInstagramPublico(handleIg);
   if (ig.fotoUrl) {
-    const salvaIg = await baixarFotoParaGaleria(negocioId, ig.fotoUrl, "instagram", `Instagram ${negocio.instagram}`);
+    const salvaIg = await baixarFotoParaGaleria(negocioId, ig.fotoUrl, "instagram", "Instagram");
     if (salvaIg) fotosAdicionadas++;
   }
 
+  // Consulta pública de CNPJ se informado ou detectado automaticamente
+  let cnpjDados = null;
+  const cnpjAlvo = body.cnpj?.trim() || descoberta.cnpjDetectado;
+  if (cnpjAlvo) {
+    cnpjDados = await consultarCnpjPublico(cnpjAlvo).catch(() => null);
+  }
+
   const galeria = await lerGaleria(negocioId);
+  const plataformasCombinadas = [...descoberta.plataformas];
+  for (const antiga of galeria.info.plataformas ?? []) {
+    if (!plataformasCombinadas.some((p) => p.url.toLowerCase() === antiga.url.toLowerCase())) {
+      plataformasCombinadas.push(antiga);
+    }
+  }
+  const emailsCombinados = [...new Set([...descoberta.emails, ...(galeria.info.emails ?? []), ...(cnpjDados?.email ? [cnpjDados.email.toLowerCase()] : [])])].slice(0, 6);
+
   galeria.info = {
     sobre: rastroDados.sobre || galeria.info.sobre || null,
     horarios: rastroDados.horarios?.length ? rastroDados.horarios : galeria.info.horarios ?? [],
     avaliacoes: rastroDados.avaliacoes?.length ? rastroDados.avaliacoes : galeria.info.avaliacoes ?? [],
     instagramBio: ig.bio || galeria.info.instagramBio || null,
+    plataformas: plataformasCombinadas,
+    emails: emailsCombinados,
+    cnpjDados: cnpjDados ?? galeria.info.cnpjDados ?? null,
     atualizadoEm: new Date().toISOString(),
   };
   await salvarGaleria(negocioId, galeria);
 
-  // Atualiza a foto principal do negócio se ainda estiver vazia
-  if (!negocio.foto && galeria.fotos.length) {
-    await db.negocio.update({ where: { id: negocioId }, data: { foto: galeria.fotos[0]!.url } }).catch(() => null);
+  // Atualiza campos úteis do negócio se ainda estiverem vazios
+  const patchNegocio: { foto?: string; instagram?: string } = {};
+  if (!negocio.foto && galeria.fotos.length) patchNegocio.foto = galeria.fotos[0]!.url;
+  if (!negocio.instagram && igPlat) {
+    const h = igPlat.url.replace(/^https?:\/\/(?:www\.)?instagram\.com\//i, "").split(/[/?#]/)[0];
+    if (h) patchNegocio.instagram = `@${h}`;
   }
-
-  if (avisoRastro && fotosAdicionadas === 0 && !galeria.info.horarios?.length && !galeria.info.avaliacoes?.length) {
-    return NextResponse.json({ ok: false, erro: avisoRastro, galeria }, { status: 502 });
+  if (Object.keys(patchNegocio).length) {
+    await db.negocio.update({ where: { id: negocioId }, data: patchNegocio }).catch(() => null);
   }
 
   return NextResponse.json({
     ok: true,
     fotosAdicionadas,
+    plataformasEncontradas: plataformasCombinadas.length,
+    cnpjEncontrado: Boolean(galeria.info.cnpjDados),
     aviso: avisoRastro,
     galeria,
   });

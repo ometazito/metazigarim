@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Building2,
   Check,
   Clock,
   Copy,
@@ -8,9 +9,12 @@ import {
   ExternalLink,
   FileCheck2,
   Flame,
+  Globe,
   Loader2,
+  Mail,
   MessageCircle,
   RotateCcw,
+  Search,
   Star,
 } from "lucide-react";
 import { useState } from "react";
@@ -59,6 +63,9 @@ export function PainelNegocioIntel(props: Props) {
   const [puxando, setPuxando] = useState(false);
   const [erroMaps, setErroMaps] = useState<string | null>(null);
   const [okMaps, setOkMaps] = useState<string | null>(null);
+  const [cnpjInput, setCnpjInput] = useState(props.infoInicial.cnpjDados?.cnpj ?? "");
+  const [consultandoCnpj, setConsultandoCnpj] = useState(false);
+  const [erroCnpj, setErroCnpj] = useState<string | null>(null);
 
   const fluxo = props.avaliacoes >= 100 ? "Alto" : props.avaliacoes >= 30 ? "Médio" : "Baixo";
   const seloTemp = props.temperatura === "quente" ? "selo-erro" : props.temperatura === "morno" ? "selo-alerta" : "";
@@ -97,11 +104,35 @@ export function PainelNegocioIntel(props: Props) {
       }
       const h = dados.galeria?.info?.horarios?.length ?? 0;
       const av = dados.galeria?.info?.avaliacoes?.length ?? 0;
-      setOkMaps(`Atualizado do Google Maps: +${dados.fotosAdicionadas ?? 0} foto(s), ${h} horário(s) e ${av} avaliação(ões).`);
+      const pl = dados.galeria?.info?.plataformas?.length ?? 0;
+      setOkMaps(`Pesquisa concluída: +${dados.fotosAdicionadas ?? 0} foto(s), ${pl} canal(is), ${h} horário(s) e ${av} avaliação(ões).`);
     } catch {
       setErroMaps("Erro de conexão ao consultar o Rastro.");
     } finally {
       setPuxando(false);
+    }
+  }
+
+  async function consultarCnpj() {
+    if (!cnpjInput.trim()) return;
+    setConsultandoCnpj(true);
+    setErroCnpj(null);
+    try {
+      const r = await fetch(`/api/estudio/${encodeURIComponent(props.negocioId)}/cnpj`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cnpj: cnpjInput }),
+      });
+      const dados = (await r.json()) as { ok?: boolean; erro?: string; galeria?: { info: EnriquecimentoNegocio } };
+      if (!r.ok || !dados.ok) {
+        setErroCnpj(dados.erro || "Não consegui consultar esse CNPJ.");
+        return;
+      }
+      if (dados.galeria?.info) setInfo(dados.galeria.info);
+    } catch {
+      setErroCnpj("Erro de conexão ao consultar CNPJ.");
+    } finally {
+      setConsultandoCnpj(false);
     }
   }
 
@@ -219,21 +250,60 @@ export function PainelNegocioIntel(props: Props) {
         </div>
       </section>
 
-      {/* 3. Horários de atendimento & Avaliações recentes do Google Maps */}
+      {/* 3. Pesquisa completa: Canais, Horários e Avaliações */}
       <section className="caixa p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-[17px]">Horários e avaliações do Google</h2>
-            <p className="mt-0.5 text-[12px] text-tinta-3">Funcionamento (seg–dom) e avaliações reais captadas pelo Rastro.</p>
+            <h2 className="text-[17px]">Pesquisa completa · Canais e Google</h2>
+            <p className="mt-0.5 text-[12px] text-tinta-3">Redes, site, e-mails, fotos reais, horários (seg–dom) e avaliações.</p>
           </div>
-          <button type="button" onClick={atualizarMaps} disabled={puxando} className="btn btn-linha btn-sm">
+          <button type="button" onClick={atualizarMaps} disabled={puxando} className="btn btn-acao btn-sm">
             {puxando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-            {puxando ? "Buscando..." : "Puxar do Google Maps"}
+            {puxando ? "Pesquisando..." : "Pesquisar tudo"}
           </button>
         </div>
 
         {erroMaps && <p className="mt-3 text-[12px] text-erro">{erroMaps}</p>}
         {okMaps && <p className="mt-3 text-[12px] text-ok">{okMaps}</p>}
+
+        {/* Plataformas encontradas */}
+        <div className="mt-4">
+          <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-tinta-2">
+            <Globe className="h-3.5 w-3.5 text-tinta-3" /> Plataformas encontradas ({info.plataformas?.length ?? 0})
+          </h3>
+          {info.plataformas && info.plataformas.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {info.plataformas.map((p, i) => (
+                <a
+                  key={i}
+                  href={p.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-linha bg-rebaixo/40 px-2.5 py-1 text-[12px] font-medium text-tinta hover:border-acao"
+                >
+                  {p.rotulo} <ExternalLink className="h-3 w-3 text-tinta-3" />
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-linha px-3.5 py-2.5 text-[12px] text-tinta-3">
+              Clique em <strong>Pesquisar tudo</strong> para rastrear Instagram, Facebook, TikTok, YouTube, LinkedIn, site, e-mails e fotos reais.
+            </p>
+          )}
+          {info.emails && info.emails.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {info.emails.map((em) => (
+                <a
+                  key={em}
+                  href={`mailto:${em}`}
+                  className="inline-flex items-center gap-1 rounded-lg bg-rebaixo/60 px-2 py-0.5 text-[11px] text-tinta-2 hover:underline"
+                >
+                  <Mail className="h-3 w-3" /> {em}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Horários */}
         <div className="mt-4">
@@ -284,10 +354,83 @@ export function PainelNegocioIntel(props: Props) {
             </ul>
           ) : (
             <p className="rounded-xl border border-dashed border-linha px-3.5 py-3 text-[12px] text-tinta-3">
-              Nenhuma avaliação detalhada carregada ainda. Clique em <strong>Puxar do Google Maps</strong> para trazer os comentários recentes.
+              Nenhuma avaliação detalhada carregada ainda. Clique em <strong>Pesquisar tudo</strong> para trazer os comentários recentes.
             </p>
           )}
         </div>
+      </section>
+
+      {/* 4. Consulta pública de CNPJ (Receita Federal) */}
+      <section className="caixa p-5">
+        <div className="flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-tinta-3" />
+          <h2 className="text-[17px]">Dados da empresa (CNPJ)</h2>
+        </div>
+        <p className="mt-0.5 text-[12px] text-tinta-3">
+          Consulta oficial e gratuita na base pública da Receita Federal (somente CNPJ; CPF não é consultado por proteção da LGPD).
+        </p>
+        <div className="mt-3 flex gap-2">
+          <input
+            value={cnpjInput}
+            onChange={(e) => setCnpjInput(e.target.value)}
+            placeholder="00.000.000/0001-00"
+            className="campo num h-9 flex-1 text-[13px]"
+          />
+          <button type="button" onClick={consultarCnpj} disabled={consultandoCnpj} className="btn btn-linha btn-sm">
+            {consultandoCnpj ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+            {consultandoCnpj ? "Buscando..." : "Consultar"}
+          </button>
+        </div>
+        {erroCnpj && <p className="mt-2 text-[12px] text-erro">{erroCnpj}</p>}
+
+        {info.cnpjDados && (
+          <dl className="mt-4 grid gap-2 rounded-xl border border-linha bg-rebaixo/30 p-3.5 text-[12px]">
+            <div>
+              <dt className="text-tinta-3">Razão social</dt>
+              <dd className="font-semibold text-tinta">{info.cnpjDados.razaoSocial}</dd>
+            </div>
+            {info.cnpjDados.nomeFantasia && (
+              <div>
+                <dt className="text-tinta-3">Nome fantasia</dt>
+                <dd className="text-tinta-2">{info.cnpjDados.nomeFantasia}</dd>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <dt className="text-tinta-3">Situação</dt>
+                <dd className="font-medium text-tinta">{info.cnpjDados.situacao || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-tinta-3">Porte</dt>
+                <dd className="text-tinta-2">{info.cnpjDados.porte || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-tinta-3">Abertura</dt>
+                <dd className="num text-tinta-2">{info.cnpjDados.dataAbertura || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-tinta-3">Capital social</dt>
+                <dd className="num text-tinta-2">
+                  {typeof info.cnpjDados.capitalSocial === "number"
+                    ? info.cnpjDados.capitalSocial.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+                    : "—"}
+                </dd>
+              </div>
+            </div>
+            {info.cnpjDados.cnaePrincipal && (
+              <div>
+                <dt className="text-tinta-3">Atividade principal (CNAE)</dt>
+                <dd className="text-tinta-2">{info.cnpjDados.cnaePrincipal}</dd>
+              </div>
+            )}
+            {info.cnpjDados.socios && info.cnpjDados.socios.length > 0 && (
+              <div>
+                <dt className="text-tinta-3">Quadro societário</dt>
+                <dd className="text-tinta-2">{info.cnpjDados.socios.join(" · ")}</dd>
+              </div>
+            )}
+          </dl>
+        )}
       </section>
     </div>
   );

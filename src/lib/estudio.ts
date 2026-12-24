@@ -20,11 +20,37 @@ export type AvaliacaoMaps = {
   tempo?: string | null;
 };
 
+export type PlataformaEncontrada = {
+  tipo: "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin" | "site" | "whatsapp" | "ifood" | "linktree" | "outro";
+  rotulo: string;
+  url: string;
+};
+
+export type DadosCnpj = {
+  cnpj: string;
+  razaoSocial: string;
+  nomeFantasia?: string | null;
+  situacao?: string | null;
+  dataAbertura?: string | null;
+  porte?: string | null;
+  capitalSocial?: number | null;
+  cnaePrincipal?: string | null;
+  municipio?: string | null;
+  uf?: string | null;
+  telefone?: string | null;
+  email?: string | null;
+  socios?: string[];
+  consultadoEm: string;
+};
+
 export type EnriquecimentoNegocio = {
   sobre?: string | null;
   horarios?: string[];
   avaliacoes?: AvaliacaoMaps[];
   instagramBio?: string | null;
+  plataformas?: PlataformaEncontrada[];
+  emails?: string[];
+  cnpjDados?: DadosCnpj | null;
   atualizadoEm?: string;
 };
 
