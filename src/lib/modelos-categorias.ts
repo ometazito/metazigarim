@@ -2,36 +2,50 @@ import "server-only";
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { gunzipSync } from "node:zlib";
 
 import { db } from "@/lib/db";
+import { MODELOS_MODERNOS } from "@/lib/modelos-modernos";
 
 export type MapaCategoriasModelos = {
   categorias: string[];
   porModelo: Record<string, string>; // modeloId -> nome da categoria
-  porSlug?: Record<string, string>; // slug -> nome da categoria (fallback estavel)
+  porSlug?: Record<string, string>; // slug -> nome da categoria
 };
 
 const ARQUIVO = path.join(process.cwd(), "dados", "modelos-categorias.json");
 
 export const CATEGORIAS_PADRAO_MODELOS = [
-  "Saúde & Clínicas",
-  "Odontologia",
-  "Estética & Beleza",
-  "Gastronomia & Food",
-  "Serviços & Escritórios",
-  "Comércio & Negócio Local",
+  "Agências & Marketing",
+  "Automotivo & Mecânica",
+  "Beleza & Barbearia",
+  "Blogs",
+  "Clínicas & Saúde",
+  "Contabilidade & Finanças",
+  "Educação & Cursos",
+  "Eventos & Fotografia",
+  "Fitness & Academia",
   "Geral",
+  "Hotelaria & Turismo",
+  "Imobiliária & Arquitetura",
+  "Lojas Virtuais",
+  "Negócios e Serviços",
+  "Pet Shop & Veterinária",
+  "Portfólio",
+  "Restaurantes & Gastronomia",
 ];
 
 export function detectarCategoriaModelo(nome: string, slug = ""): string {
   const t = `${nome} ${slug}`.toLowerCase();
-  if (/odonto|dentist|sorriso|ortodon/.test(t)) return "Odontologia";
-  if (/cl[ií]nic|m[eé]dic|sa[uú]de|fisio|psic|hospital|laborat|vet|pet/.test(t)) return "Saúde & Clínicas";
-  if (/est[eé]tic|beleza|sal[aã]o|barbear|spa|harmoniz|unha|cabelo|sobrancelh/.test(t)) return "Estética & Beleza";
-  if (/restaur|hamburg|pizza|caf[eé]|padar|docer|food|a[cç]a[ií]|sushi|bar\b|gastron|bistr/.test(t)) return "Gastronomia & Food";
-  if (/advog|direito|contabil|arquitet|engenh|consult|escrit[oó]rio|imobili|editorial|corporat|ag[eê]ncia/.test(t)) return "Serviços & Escritórios";
-  if (/oficin|auto|mec[aâ]nic|academia|pilates|hotel|pousad|loja|mercado|bento|local|neg[oó]cio/.test(t)) return "Comércio & Negócio Local";
+  if (/loja|vitrine|cat[aá]logo|ecommerce|store/.test(t)) return "Lojas Virtuais";
+  if (/portf[oó]lio|fotograf|criador|studio/.test(t)) return "Portfólio";
+  if (/blog|revista|newsletter|artigo/.test(t)) return "Blogs";
+  if (/cl[ií]nic|odonto|dentist|m[eé]dic|sa[uú]de|fisio|nutri|bento/.test(t)) return "Clínicas & Saúde";
+  if (/restaur|hamburg|burger|bistr|pizza|sushi|padar|sorvet|gastron/.test(t)) return "Restaurantes & Gastronomia";
+  if (/barbear|sal[aã]o|est[eé]tic|beleza|maquiag/.test(t)) return "Beleza & Barbearia";
+  if (/imobili|corretor|arquitet/.test(t)) return "Imobiliária & Arquitetura";
+  if (/pet|veterin/.test(t)) return "Pet Shop & Veterinária";
+  if (/auto|mec[aâ]nic|garagem|oficin/.test(t)) return "Automotivo & Mecânica";
+  if (/advog|consult|servi[cç]|editorial|neg[oó]cio|contabil/.test(t)) return "Negócios e Serviços";
   return "Geral";
 }
 
@@ -66,9 +80,55 @@ export async function salvarCategoriasModelos(mapa: MapaCategoriasModelos): Prom
   return limpo;
 }
 
+export async function criarCategoriaModelo(nome: string): Promise<MapaCategoriasModelos> {
+  const mapa = await lerCategoriasModelos();
+  const limpo = nome.trim().slice(0, 60);
+  if (limpo && !mapa.categorias.includes(limpo)) mapa.categorias.push(limpo);
+  return salvarCategoriasModelos(mapa);
+}
+
+export async function renomearCategoriaModelo(de: string, para: string): Promise<MapaCategoriasModelos> {
+  const mapa = await lerCategoriasModelos();
+  const antigo = de.trim();
+  const novo = para.trim().slice(0, 60);
+  if (!antigo || !novo || antigo === novo) return mapa;
+
+  mapa.categorias = mapa.categorias.map((c) => (c === antigo ? novo : c));
+  if (!mapa.categorias.includes(novo)) mapa.categorias.push(novo);
+
+  for (const [k, v] of Object.entries(mapa.porModelo)) {
+    if (v === antigo) mapa.porModelo[k] = novo;
+  }
+  mapa.porSlug = mapa.porSlug ?? {};
+  for (const [k, v] of Object.entries(mapa.porSlug)) {
+    if (v === antigo) mapa.porSlug[k] = novo;
+  }
+
+  return salvarCategoriasModelos(mapa);
+}
+
+export async function excluirCategoriaModelo(nome: string): Promise<MapaCategoriasModelos> {
+  const mapa = await lerCategoriasModelos();
+  const alvo = nome.trim();
+  if (!alvo || alvo === "Geral") return mapa;
+
+  mapa.categorias = mapa.categorias.filter((c) => c !== alvo);
+  if (!mapa.categorias.includes("Geral")) mapa.categorias.push("Geral");
+
+  for (const [k, v] of Object.entries(mapa.porModelo)) {
+    if (v === alvo) mapa.porModelo[k] = "Geral";
+  }
+  mapa.porSlug = mapa.porSlug ?? {};
+  for (const [k, v] of Object.entries(mapa.porSlug)) {
+    if (v === alvo) mapa.porSlug[k] = "Geral";
+  }
+
+  return salvarCategoriasModelos(mapa);
+}
+
 export async function definirCategoriaModelo(modeloId: string, categoria: string, slug?: string): Promise<MapaCategoriasModelos> {
   const mapa = await lerCategoriasModelos();
-  const cat = categoria.trim() || "Geral";
+  const cat = categoria.trim().slice(0, 60) || "Geral";
   if (!mapa.categorias.includes(cat)) mapa.categorias.push(cat);
   mapa.porModelo[modeloId] = cat;
   if (slug) {
@@ -85,61 +145,68 @@ export function resolverCategoriaModelo(
   return mapa.porModelo[modelo.id] || mapa.porSlug?.[modelo.slug] || detectarCategoriaModelo(modelo.nome, modelo.slug);
 }
 
-const ARQUIVO_CATALOGO = path.join(process.cwd(), "catalogo-modelos.json.gz");
-const MARCA_CATALOGO = "catalogoDriveV1";
-let promessaCatalogo: Promise<void> | null = null;
+const MARCA_V2 = "catalogoMetazitoV3";
+let promessaSync: Promise<void> | null = null;
 
-/** Importa automaticamente o catálogo migrado (641 modelos em 58 categorias) uma única vez por banco. */
+/**
+ * Remove os antigos modelos JSON convertidos (`cat-*` sem prévias ativas),
+ * mantém as pastas de categorias (editáveis) e instala os 16 modelos modernos
+ * inspirados nas coleções Hostinger (Negócios, Lojas, Portfólio, Blogs, etc.).
+ */
 export async function garantirCatalogoDrive(): Promise<void> {
-  if (promessaCatalogo) return promessaCatalogo;
-  promessaCatalogo = (async () => {
+  if (promessaSync) return promessaSync;
+  promessaSync = (async () => {
     try {
-      const ja = await db.config.findUnique({ where: { chave: MARCA_CATALOGO } });
+      const ja = await db.config.findUnique({ where: { chave: MARCA_V2 } });
       if (ja?.valor) return;
 
-      let gz: Buffer;
-      try {
-        gz = await readFile(ARQUIVO_CATALOGO);
-      } catch {
-        return;
-      }
+      // 1. Remove apenas os modelos Elementor antigos (cat-*) que não têm prévias geradas
+      await db.modelo.deleteMany({
+        where: {
+          slug: { startsWith: "cat-" },
+          previas: { none: {} },
+        },
+      });
 
-      const parsed = JSON.parse(gunzipSync(gz).toString("utf8")) as {
-        itens?: { slug: string; nome: string; categoria: string; html: string }[];
-      };
-      const itens = Array.isArray(parsed.itens) ? parsed.itens : [];
-      if (!itens.length) return;
-
-      const existentes = new Set(
-        (await db.modelo.findMany({ select: { slug: true } })).map((m) => m.slug),
-      );
-
+      // 2. Insere os 14 novos modelos modernos de alta conversão sem duplicar
       const mapa = await lerCategoriasModelos();
       mapa.porSlug = mapa.porSlug ?? {};
-      const novos: { slug: string; nome: string; html: string; ativo: boolean }[] = [];
 
-      for (const it of itens) {
-        if (!mapa.categorias.includes(it.categoria)) mapa.categorias.push(it.categoria);
-        mapa.porSlug[it.slug] = it.categoria;
-        if (!existentes.has(it.slug)) {
-          novos.push({ slug: it.slug, nome: it.nome, html: it.html, ativo: true });
-        }
+      // Limpa referências antigas de cat-* do mapa de slugs mantendo as pastas intactas
+      for (const slug of Object.keys(mapa.porSlug)) {
+        if (slug.startsWith("cat-")) delete mapa.porSlug[slug];
       }
 
-      // Insere em lotes de 50 para não exceder limites de bind do SQLite
-      for (let i = 0; i < novos.length; i += 50) {
-        await db.modelo.createMany({ data: novos.slice(i, i + 50) });
+      for (const catPadrao of CATEGORIAS_PADRAO_MODELOS) {
+        if (!mapa.categorias.includes(catPadrao)) mapa.categorias.unshift(catPadrao);
+      }
+
+      for (const m of MODELOS_MODERNOS) {
+        const existe = await db.modelo.findUnique({ where: { slug: m.slug }, select: { id: true } });
+        if (!existe) {
+          await db.modelo.create({
+            data: {
+              slug: m.slug,
+              nome: m.nome,
+              html: m.html,
+              exemplo: JSON.stringify(m.exemplo),
+              ativo: true,
+            },
+          });
+        }
+        if (!mapa.categorias.includes(m.categoria)) mapa.categorias.push(m.categoria);
+        mapa.porSlug[m.slug] = m.categoria;
       }
 
       await salvarCategoriasModelos(mapa);
       await db.config.upsert({
-        where: { chave: MARCA_CATALOGO },
-        update: { valor: String(itens.length) },
-        create: { chave: MARCA_CATALOGO, valor: String(itens.length) },
+        where: { chave: MARCA_V2 },
+        update: { valor: String(MODELOS_MODERNOS.length) },
+        create: { chave: MARCA_V2, valor: String(MODELOS_MODERNOS.length) },
       });
     } finally {
-      promessaCatalogo = null;
+      promessaSync = null;
     }
   })();
-  return promessaCatalogo;
+  return promessaSync;
 }

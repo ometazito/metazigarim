@@ -35,7 +35,7 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
   if (!n) notFound();
   const [modelosBase, modelosCustomHtml, base, checkout, pages, galeria, mapaCategorias] = await Promise.all([
     db.modelo.findMany({ where: { ativo: true }, orderBy: { atualizadoEm: "desc" }, select: { id: true, nome: true, slug: true } }),
-    db.modelo.findMany({ where: { ativo: true, NOT: { slug: { startsWith: "cat-" } } }, select: { id: true, html: true } }),
+    db.modelo.findMany({ where: { ativo: true, NOT: { OR: [{ slug: { startsWith: "cat-" } }, { slug: { startsWith: "mzt-" } }] } }, select: { id: true, html: true } }),
     enderecoPublico(),
     ativo("checkout"),
     configPages(),
@@ -62,7 +62,7 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
     return {
       id: m.id,
       nome: m.nome,
-      categoria: m.slug.startsWith("cat-") ? resolverCategoriaModelo(mapaCategorias, m) : "★ Destaques Metazito",
+      categoria: m.slug.startsWith("cat-") || m.slug.startsWith("mzt-") ? resolverCategoriaModelo(mapaCategorias, m) : "★ Destaques Originais",
       extras: html ? marcacoes(html).filter((v) => !padrao.has(v)) : [],
     };
   });

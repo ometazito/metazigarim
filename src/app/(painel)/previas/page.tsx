@@ -30,7 +30,7 @@ export default async function Previas() {
     ativo: m.ativo,
     previasCount: m._count.previas,
     categoria: resolverCategoriaModelo(mapaCategorias, m),
-    destaque: !m.slug.startsWith("cat-"),
+    destaque: !m.slug.startsWith("cat-") && !m.slug.startsWith("mzt-"),
   }));
   return (
     <>
