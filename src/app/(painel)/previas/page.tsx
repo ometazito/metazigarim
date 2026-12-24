@@ -1,49 +1,44 @@
 import Link from "next/link";
 
 import { Copiar } from "@/components/cliente";
+import { GaleriaModelos } from "@/components/galeria-modelos";
 import { Icone } from "@/components/icones";
 import { Cabecalho, Caixa, quando, Vazio } from "@/components/ui";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
-import { marcacoes } from "@/lib/modelos";
+import { garantirCatalogoDrive, lerCategoriasModelos, resolverCategoriaModelo } from "@/lib/modelos-categorias";
 import { garantirModelosProntos } from "@/lib/semente";
 
 export const metadata = { title: "Prévias e modelos" };
 
 export default async function Previas() {
   await garantirModelosProntos();
-  const [modelos, previas, base] = await Promise.all([
-    db.modelo.findMany({ orderBy: { atualizadoEm: "desc" }, include: { _count: { select: { previas: true } } } }),
+  await garantirCatalogoDrive();
+  const [modelos, previas, base, mapaCategorias] = await Promise.all([
+    db.modelo.findMany({
+      orderBy: { atualizadoEm: "desc" },
+      select: { id: true, nome: true, slug: true, ativo: true, _count: { select: { previas: true } } },
+    }),
     db.previa.findMany({ orderBy: { criadoEm: "desc" }, take: 40, include: { negocio: { select: { id: true, nome: true } }, modelo: { select: { nome: true } } } }),
     enderecoPublico(),
+    lerCategoriasModelos(),
   ]);
+  const modelosCards = modelos.map((m) => ({
+    id: m.id,
+    nome: m.nome,
+    slug: m.slug,
+    ativo: m.ativo,
+    previasCount: m._count.previas,
+    categoria: resolverCategoriaModelo(mapaCategorias, m),
+    destaque: !m.slug.startsWith("cat-"),
+  }));
   return (
     <>
       <Cabecalho sobre="Material" titulo="Prévias e modelos" sub="Qualquer página HTML vira modelo. Cada prévia é o modelo preenchido com os dados de um negócio, num link próprio." acoes={<Link href="/previas/modelos/novo" className="btn btn-acao"><Icone nome="upload" /> Importar modelo</Link>} />
 
-      <h2 className="mb-4 text-[19px]">Modelos</h2>
-      {modelos.length ? (
-        <ul className="escalonado grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {modelos.map((m) => {
-            const vars = marcacoes(m.html);
-            return (
-              <li key={m.id} className="caixa caixa-viva relative flex flex-col overflow-hidden">
-                <div className="relative h-[190px] overflow-hidden border-b border-linha bg-white">
-                  <iframe src={`/ver-modelo/${m.id}`} title={`Miniatura de ${m.nome}`} sandbox="" loading="lazy" tabIndex={-1} className="pointer-events-none absolute left-0 top-0 h-[680px] w-[1440px] origin-top-left scale-[0.27] border-0 bg-white" />
-                </div>
-                <div className="flex flex-1 flex-col gap-1 p-4">
-                  <Link href={`/previas/modelos/${m.id}`} className="display text-[17px] after:absolute after:inset-0 after:content-['']">
-                    {m.nome}
-                  </Link>
-                  <p className="text-[13px] text-tinta-3">
-                    {vars.length} {vars.length === 1 ? "variável" : "variáveis"} · {m._count.previas} {m._count.previas === 1 ? "prévia" : "prévias"}
-                    {!m.ativo && " · desligado"}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+      <h2 className="mb-4 text-[19px]">Modelos por categoria</h2>
+      {modelosCards.length ? (
+        <GaleriaModelos modelosIniciais={modelosCards} categoriasIniciais={mapaCategorias.categorias} />
       ) : (
         <Vazio titulo="Nenhum modelo" texto="Importe o .html de uma página que você já fez. O sistema acha nome, telefone e endereço e transforma em variáveis." acao={<Link href="/previas/modelos/novo" className="btn btn-acao btn-sm">Importar modelo</Link>} />
       )}

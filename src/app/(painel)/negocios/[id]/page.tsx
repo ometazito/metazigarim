@@ -17,6 +17,7 @@ import { lerGaleria } from "@/lib/estudio";
 import { AGENTES, brl, ETAPAS, MOTIVOS, NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
 import { calcularInteligencia, limparDigitos } from "@/lib/inteligencia";
 import { marcacoes, VARIAVEIS } from "@/lib/modelos";
+import { lerCategoriasModelos, resolverCategoriaModelo } from "@/lib/modelos-categorias";
 import { numeroLegivel } from "@/lib/telefone";
 
 export const metadata = { title: "Negócio" };
@@ -32,7 +33,16 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
     },
   });
   if (!n) notFound();
-  const [modelos, base, checkout, pages, galeria] = await Promise.all([db.modelo.findMany({ where: { ativo: true }, orderBy: { atualizadoEm: "desc" }, select: { id: true, nome: true, html: true } }), enderecoPublico(), ativo("checkout"), configPages(), lerGaleria(n.id)]);
+  const [modelosBase, modelosCustomHtml, base, checkout, pages, galeria, mapaCategorias] = await Promise.all([
+    db.modelo.findMany({ where: { ativo: true }, orderBy: { atualizadoEm: "desc" }, select: { id: true, nome: true, slug: true } }),
+    db.modelo.findMany({ where: { ativo: true, NOT: { slug: { startsWith: "cat-" } } }, select: { id: true, html: true } }),
+    enderecoPublico(),
+    ativo("checkout"),
+    configPages(),
+    lerGaleria(n.id),
+    lerCategoriasModelos(),
+  ]);
+  const htmlPorId = new Map(modelosCustomHtml.map((x) => [x.id, x.html]));
   const intel = calcularInteligencia({
     site: n.site,
     instagram: n.instagram,
@@ -47,7 +57,15 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
   const linkPreviaPrincipal = primeiraPreviaAtiva ? primeiraPreviaAtiva.linkPublico || `${base}/p/${primeiraPreviaAtiva.slug}` : null;
   const pagesLigado = !!pages;
   const padrao = new Set<string>(VARIAVEIS.map((v) => v.id));
-  const listaModelos = modelos.map((m) => ({ id: m.id, nome: m.nome, extras: marcacoes(m.html).filter((v) => !padrao.has(v)) }));
+  const listaModelos = modelosBase.map((m) => {
+    const html = htmlPorId.get(m.id);
+    return {
+      id: m.id,
+      nome: m.nome,
+      categoria: m.slug.startsWith("cat-") ? resolverCategoriaModelo(mapaCategorias, m) : "★ Destaques Metazito",
+      extras: html ? marcacoes(html).filter((v) => !padrao.has(v)) : [],
+    };
+  });
   const mensagens = n.eventos.filter((e) => e.tipo === "MENSAGEM_ENVIADA" || e.tipo === "RESPOSTA_RECEBIDA");
   const ultimas = mensagens.slice(0, 3).reverse();
   const etapaIdx = ordemEtapa(n.etapa);
