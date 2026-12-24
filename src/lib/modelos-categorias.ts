@@ -27,16 +27,18 @@ export function detectarCategoriaModelo(nome: string, slug = ""): string {
   if (/sushi|japon/.test(t)) return "Sushi & Comida Japonesa";
   if (/restaur|bistr|gastron/.test(t)) return "Restaurantes & Bistrô";
   if (/loja|vitrine|cat[aá]logo|ecommerce/.test(t)) return "Lojas Virtuais";
-  if (/fotograf|v[ií]deo/.test(t)) return "Fotografia & Vídeo";
-  if (/portf[oó]lio/.test(t)) return "Portfólio";
+  if (/fotograf|v[ií]deo|portf[oó]lio/.test(t)) return "Portfólio & Fotografia";
   if (/blog|revista|newsletter/.test(t)) return "Blogs & Revistas";
-  if (/arquitet/.test(t)) return "Arquitetura & Interiores";
-  if (/imobili|corretor/.test(t)) return "Corretor Imobiliário";
+  if (/imobili|corretor|arquitet/.test(t)) return "Corretor Imobiliário";
   if (/pet|veterin/.test(t)) return "Pet Shop & Veterinário";
   if (/auto|mec[aâ]nic|garagem|oficin/.test(t)) return "Automotivo & Mecânica";
   if (/advog|jur[ií]d|editorial/.test(t)) return "Escritório e Advocacia";
   if (/contabil|finan/.test(t)) return "Contabilidade & Finanças";
-  return "Negócios e Serviços";
+  if (/hotel|pousad|turism/.test(t)) return "Hotelaria & Pousadas";
+  if (/academ|fitness|pilates/.test(t)) return "Academia & Fitness";
+  if (/escol|curso|educa/.test(t)) return "Educação & Cursos";
+  if (/ag[eê]ncia|marketing/.test(t)) return "Agência de Sites & Marketing";
+  return "Geral";
 }
 
 export async function lerCategoriasModelos(): Promise<MapaCategoriasModelos> {
@@ -135,7 +137,7 @@ export function resolverCategoriaModelo(
   return mapa.porModelo[modelo.id] || mapa.porSlug?.[modelo.slug] || detectarCategoriaModelo(modelo.nome, modelo.slug);
 }
 
-const MARCA_V2 = "catalogoMetazitoV5";
+const MARCA_V2 = "catalogoMetazitoV6";
 let promessaSync: Promise<void> | null = null;
 
 /**
