@@ -137,7 +137,7 @@ export function resolverCategoriaModelo(
   return mapa.porModelo[modelo.id] || mapa.porSlug?.[modelo.slug] || detectarCategoriaModelo(modelo.nome, modelo.slug);
 }
 
-const MARCA_V2 = "catalogoMetazitoV6";
+const MARCA_V2 = "catalogoMetazitoV7";
 let promessaSync: Promise<void> | null = null;
 
 /**
