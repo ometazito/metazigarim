@@ -1,0 +1,186 @@
+import "server-only";
+
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+export type FotoGaleria = {
+  id: string;
+  arquivo: string;
+  url: string;
+  origem: "upload" | "maps" | "instagram";
+  rotulo?: string;
+  criadoEm: string;
+};
+
+export type AvaliacaoMaps = {
+  autor: string;
+  nota?: number | null;
+  texto: string;
+  tempo?: string | null;
+};
+
+export type EnriquecimentoNegocio = {
+  sobre?: string | null;
+  horarios?: string[];
+  avaliacoes?: AvaliacaoMaps[];
+  instagramBio?: string | null;
+  atualizadoEm?: string;
+};
+
+export type GaleriaNegocio = {
+  fotos: FotoGaleria[];
+  info: EnriquecimentoNegocio;
+};
+
+const DIR_GALERIA = path.join(process.cwd(), "dados", "galeria");
+const ID_SEGURO = /^[a-zA-Z0-9_-]{4,80}$/;
+const ARQ_SEGURO = /^[a-zA-Z0-9._-]{3,120}\.(jpg|jpeg|png|webp|gif|avif)$/i;
+
+const EXT_POR_MIME: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+};
+
+export const MIME_POR_EXT: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+};
+
+export function idNegocioValido(id: string): boolean {
+  return ID_SEGURO.test(id);
+}
+
+export function arquivoImagemValido(arquivo: string): boolean {
+  return ARQ_SEGURO.test(arquivo) && !arquivo.includes("..");
+}
+
+function pastaNegocio(negocioId: string): string {
+  if (!idNegocioValido(negocioId)) throw new Error("ID de negócio inválido.");
+  return path.join(DIR_GALERIA, negocioId);
+}
+
+function caminhoMeta(negocioId: string): string {
+  return path.join(pastaNegocio(negocioId), "meta.json");
+}
+
+export async function lerGaleria(negocioId: string): Promise<GaleriaNegocio> {
+  if (!idNegocioValido(negocioId)) return { fotos: [], info: {} };
+  try {
+    const raw = await readFile(caminhoMeta(negocioId), "utf8");
+    const parsed = JSON.parse(raw) as Partial<GaleriaNegocio>;
+    return {
+      fotos: Array.isArray(parsed.fotos) ? parsed.fotos : [],
+      info: parsed.info && typeof parsed.info === "object" ? parsed.info : {},
+    };
+  } catch {
+    return { fotos: [], info: {} };
+  }
+}
+
+export async function salvarGaleria(negocioId: string, galeria: GaleriaNegocio): Promise<void> {
+  const pasta = pastaNegocio(negocioId);
+  await mkdir(pasta, { recursive: true });
+  await writeFile(caminhoMeta(negocioId), JSON.stringify(galeria, null, 2), "utf8");
+}
+
+function detectarExtPorBytes(buf: Buffer): string | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
+  if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") return "webp";
+  if (buf.subarray(0, 3).toString("ascii") === "GIF") return "gif";
+  if (buf.subarray(4, 8).toString("ascii") === "ftyp") return "avif";
+  return null;
+}
+
+export async function salvarFotoGaleria(
+  negocioId: string,
+  dados: Buffer,
+  opts: { mime?: string; origem: FotoGaleria["origem"]; rotulo?: string },
+): Promise<FotoGaleria> {
+  if (dados.length === 0 || dados.length > 10 * 1024 * 1024) {
+    throw new Error("A imagem precisa ter entre 1 byte e 10 MB.");
+  }
+  const ext = detectarExtPorBytes(dados) ?? (opts.mime ? EXT_POR_MIME[opts.mime.toLowerCase().split(";")[0].trim()] : null);
+  if (!ext) throw new Error("Formato de imagem não suportado. Use JPG, PNG, WebP ou GIF.");
+
+  const pasta = pastaNegocio(negocioId);
+  await mkdir(pasta, { recursive: true });
+
+  const id = `img_${Date.now().toString(36)}_${randomBytes(4).toString("hex")}`;
+  const arquivo = `${id}.${ext}`;
+  await writeFile(path.join(pasta, arquivo), dados);
+
+  const foto: FotoGaleria = {
+    id,
+    arquivo,
+    url: `/p/midia/${encodeURIComponent(negocioId)}/${encodeURIComponent(arquivo)}`,
+    origem: opts.origem,
+    rotulo: opts.rotulo?.slice(0, 80),
+    criadoEm: new Date().toISOString(),
+  };
+
+  const galeria = await lerGaleria(negocioId);
+  galeria.fotos = [foto, ...galeria.fotos].slice(0, 60);
+  await salvarGaleria(negocioId, galeria);
+  return foto;
+}
+
+export async function apagarFotoGaleria(negocioId: string, fotoId: string): Promise<boolean> {
+  const galeria = await lerGaleria(negocioId);
+  const alvo = galeria.fotos.find((f) => f.id === fotoId);
+  if (!alvo) return false;
+  galeria.fotos = galeria.fotos.filter((f) => f.id !== fotoId);
+  await salvarGaleria(negocioId, galeria);
+  if (arquivoImagemValido(alvo.arquivo)) {
+    await unlink(path.join(pastaNegocio(negocioId), alvo.arquivo)).catch(() => null);
+  }
+  return true;
+}
+
+export async function lerArquivoFotoGaleria(negocioId: string, arquivo: string): Promise<{ dados: Buffer; mime: string } | null> {
+  if (!idNegocioValido(negocioId) || !arquivoImagemValido(arquivo)) return null;
+  const full = path.join(pastaNegocio(negocioId), arquivo);
+  try {
+    const dados = await readFile(full);
+    const ext = path.extname(arquivo).slice(1).toLowerCase();
+    return { dados, mime: MIME_POR_EXT[ext] ?? "application/octet-stream" };
+  } catch {
+    return null;
+  }
+}
+
+export async function baixarFotoParaGaleria(
+  negocioId: string,
+  urlRemota: string,
+  origem: FotoGaleria["origem"],
+  rotulo?: string,
+): Promise<FotoGaleria | null> {
+  if (!/^https?:\/\//i.test(urlRemota)) return null;
+  try {
+    const r = await fetch(urlRemota, {
+      headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+      },
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
+    });
+    if (!r.ok) return null;
+    const arr = await r.arrayBuffer();
+    const buf = Buffer.from(arr);
+    if (buf.length < 1500) return null; // ignora pixels/ícones minúsculos
+    return await salvarFotoGaleria(negocioId, buf, { mime: r.headers.get("content-type") ?? undefined, origem, rotulo });
+  } catch {
+    return null;
+  }
+}

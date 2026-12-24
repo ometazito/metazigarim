@@ -1,5 +1,5 @@
 import { CampoCidade } from "@/components/campo-cidade";
-import { AtSign, Cloud, ExternalLink, Globe, MapPin, Phone, Star } from "lucide-react";
+import { AtSign, Cloud, ExternalLink, Globe, MapPin, Paintbrush, Phone, Star } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -80,6 +80,9 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
                 <CamposPrevia modelos={listaModelos} />
               </Form>
             </Gaveta>
+            <Link href={`/negocios/${n.id}/editar-site`} className="btn btn-linha">
+              <Paintbrush className="h-4 w-4" /> Alterar site
+            </Link>
             <Gaveta rotulo="Cobrar" icone="cobrar" botao="btn btn-linha" titulo={`Cobrar ${n.nome}`} descricao={checkout ? "O link sai pelo checkout ligado." : "Ligue um checkout em Conexões antes."}>
               <Form acao={novaCobranca} fecharAoSalvar className="flex flex-col gap-4">
                 <input type="hidden" name="negocioId" value={n.id} />
@@ -204,6 +207,9 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
                           <a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm">
                             <ExternalLink className="h-3.5 w-3.5" /> Abrir
                           </a>
+                          <Link href={`/negocios/${n.id}/editar-site?previa=${p.id}`} className="btn btn-linha btn-sm">
+                            <Paintbrush className="h-3.5 w-3.5" /> Alterar site
+                          </Link>
                           <Copiar texto={link} rotulo="Copiar link" />
                           {pagesLigado && p.status !== "DESCARTADA" && !vencida && (
                             <Form acao={publicarPreviaNoPages.bind(null, p.id)} className="contents">

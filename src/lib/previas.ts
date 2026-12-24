@@ -4,6 +4,7 @@ import { aleatorio } from "@/lib/cripto";
 import { configGeral, enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { aplicarTrocas, preencher, valoresDoNegocio, type Troca } from "@/lib/modelos";
+import { aplicarPersonalizacao, lerPersonalizacao } from "@/lib/personalizacao";
 import { avancarEtapa, registrarEvento, type Autor } from "@/lib/negocios";
 
 const slugDe = (nome: string) =>
@@ -60,12 +61,13 @@ export async function renderizarPrevia(slug: string, contarVisita = false): Prom
   if (!p || p.status === "DESCARTADA") return null;
   if (p.expiraEm < new Date()) return "expirada";
   if (contarVisita) await db.previa.update({ where: { id: p.id }, data: { visitas: { increment: 1 }, vistaEm: new Date() } }).catch(() => null);
-  let extra: Record<string, string> = {};
+  let extra: Record<string, unknown> = {};
   try {
     extra = JSON.parse(p.valores);
   } catch {
     /* valores inválidos: só os do negócio */
   }
+  const personalizacao = lerPersonalizacao(extra);
   let trocas: Troca[] = [];
   try {
     trocas = JSON.parse(p.modelo.trocas);
@@ -73,6 +75,13 @@ export async function renderizarPrevia(slug: string, contarVisita = false): Prom
     /* sem trocas */
   }
   const base = valoresDoNegocio(p.negocio);
-  const valores = { ...base, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== "")) };
-  return preencher(aplicarTrocas(p.modelo.html, trocas), valores);
+  const extrasTexto = Object.fromEntries(
+    Object.entries(extra).filter(([k, v]) => k !== "__site" && typeof v === "string" && v !== "") as [string, string][],
+  );
+  const varsPersonalizadas = Object.fromEntries(
+    Object.entries(personalizacao.variaveis ?? {}).filter(([, v]) => typeof v === "string" && v !== ""),
+  );
+  const valores = { ...base, ...extrasTexto, ...varsPersonalizadas };
+  const htmlBase = preencher(aplicarTrocas(p.modelo.html, trocas), valores);
+  return aplicarPersonalizacao(htmlBase, personalizacao);
 }

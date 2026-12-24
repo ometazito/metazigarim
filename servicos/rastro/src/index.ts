@@ -7,6 +7,7 @@ import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { collectPlaces, type CollectInput } from "./collector";
+import { enriquecerNegocio } from "./enriquecer";
 import { mapsBrowser } from "./maps/browser-manager";
 import { MapsActionRequired, type MapsLead } from "./maps/types";
 
@@ -25,6 +26,12 @@ const MAX_BODY_BYTES = 10_000;
 type Lugar = { placeId: string | null; nome: string; endereco: string | null; nota: number | null; totalAvaliacoes: number | null; site: string | null; telefone: string | null; linkMaps: string | null; categoria: string | null; latitude: number | null; longitude: number | null };
 
 const buscarSchema = z.object({ nome: z.string().trim().min(2).max(150), cidade: z.string().trim().min(2).max(150) });
+const enriquecerSchema = z.object({
+  nome: z.string().trim().min(1).max(180),
+  cidade: z.string().trim().max(150).optional().nullable(),
+  linkMaps: z.string().trim().max(1000).optional().nullable(),
+  maxFotos: z.number().int().min(1).max(10).default(8),
+});
 const vizinhosSchema = z.object({
   tipo: z.string().trim().min(2).max(100),
   cidade: z.string().trim().min(2).max(150),
@@ -145,6 +152,18 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
     const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: tipo, cidade, target: limite, isCancelled, found, exclude: excluded, semSite, perto }));
     const lugares = leads.map(toLugar).filter(l => !(l.placeId && excluded.has(l.placeId)) && !(l.linkMaps && excluded.has(l.linkMaps))).slice(0, limite);
     return send(res, 200, { lugares, parcial });
+  }
+
+  if (req.method === "POST" && url.pathname === "/enriquecer") {
+    const dados = parse(enriquecerSchema, await readJson(req));
+    takeRateSlot();
+    try {
+      const resultado = await enriquecerNegocio({ sessionId: SESSION_ID, ...dados });
+      return send(res, 200, resultado);
+    } catch (error) {
+      if (error instanceof MapsActionRequired) throw new HttpError(503, { motivo: /verificação humana/i.test(error.reason) ? "captcha" : "acao_manual", detalhe: error.reason });
+      throw error;
+    }
   }
 
   return send(res, 404, { motivo: "rota_inexistente" });
