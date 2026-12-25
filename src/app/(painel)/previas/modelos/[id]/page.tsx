@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { apagarModelo, salvarModelo, salvarTrocas } from "@/acoes/material";
+import { AssistenteIaModelo } from "@/components/assistente-ia-modelo";
 import { Confirmar, Enviar, Form } from "@/components/cliente";
 import { Cabecalho, Caixa, Campo } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -39,6 +40,8 @@ export default async function Modelo({ params }: { params: Promise<{ id: string 
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
+          <AssistenteIaModelo modeloId={m.id} />
+
           <Caixa titulo="O que vira variável" sub="Achamos estes textos no HTML. Escolha o que cada um vira; deixe em branco para manter fixo." corpo="">
             {lista.length ? (
               <Form acao={salvarTrocas.bind(null, m.id)}>

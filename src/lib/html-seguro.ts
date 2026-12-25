@@ -1,16 +1,31 @@
+export function sanitizarHtmlCliente(html: string): string {
+  return String(html ?? "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<(iframe|object|embed|applet|base|meta[^>]+http-equiv=["']?refresh)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(iframe|object|embed|applet|base)\b[^>]*\/?>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(href|src|action)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html):[\s\S]*?\2/gi, '$1="#"');
+}
+
 /**
  * Prévias e modelos são HTML de terceiros servidos no mesmo domínio do painel.
- * O cabeçalho "sandbox" tira a origem da página: os scripts dela rodam, mas
- * não alcançam os cookies nem a API do painel.
+ * Blindagem de cibersegurança:
+ * - "sandbox" isola a origem (nenhum script acessa cookies ou API do painel)
+ * - CSP bloqueia object/base/inline-eval e uploads maliciosos
+ * - Cabeçalhos anti-sniffing, anti-clickjacking e Permissions-Policy
  */
 export function respostaHtmlIsolada(html: string, status = 200) {
   return new Response(html, {
     status,
     headers: {
       "content-type": "text/html; charset=utf-8",
-      "content-security-policy": "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation",
+      "content-security-policy":
+        "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
       "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
       "referrer-policy": "no-referrer",
+      "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+      "cross-origin-opener-policy": "same-origin",
       "cache-control": "no-store",
       "x-robots-tag": "noindex",
     },

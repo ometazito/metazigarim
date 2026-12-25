@@ -120,6 +120,8 @@ export function EditorSite({ negocio, baseUrl, modelos, previas: previasIniciais
   const [trocandoPrevia, setTrocandoPrevia] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
+  const [pedidoIa, setPedidoIa] = useState("");
+  const [aplicandoIa, setAplicandoIa] = useState(false);
 
   const inputUploadRef = useRef<HTMLInputElement>(null);
 
@@ -136,6 +138,59 @@ export function EditorSite({ negocio, baseUrl, modelos, previas: previasIniciais
 
   const slotsImagem = useMemo(() => (htmlBaseAtual ? extrairSlotsImagem(htmlBaseAtual) : []), [htmlBaseAtual]);
   const slotsTexto = useMemo(() => (htmlBaseAtual ? extrairSlotsTexto(htmlBaseAtual) : []), [htmlBaseAtual]);
+
+  async function pedirAlteracaoIa(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!pedidoIa.trim() || aplicandoIa) return;
+    setAplicandoIa(true);
+    setAviso(null);
+    try {
+      const r = await fetch("/api/estudio/ia-editar", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          modo: "previa",
+          instrucao: pedidoIa.trim(),
+          nomeNegocio: negocio.nome,
+          categoria: negocio.categoria,
+          slotsTextoResumo: slotsTexto.slice(0, 10).map((s) => ({
+            id: String(s.indice),
+            tag: s.tag,
+            texto: personalizacao.textos?.[String(s.indice)] ?? s.textoOriginal,
+          })),
+          estiloAtual: personalizacao.estilo ?? {},
+        }),
+      });
+      const j = (await r.json()) as {
+        ok?: boolean;
+        resumo?: string;
+        tokensUsados?: number;
+        estiloPatch?: Partial<EstiloPersonalizado>;
+        textosPatch?: Record<string, string>;
+        cssExtra?: string;
+        erro?: string;
+      };
+      if (!r.ok || !j.ok) {
+        setAviso({ tipo: "erro", texto: j.erro || "Não foi possível aplicar a instrução." });
+        return;
+      }
+      setPersonalizacao((old) => ({
+        ...old,
+        estilo: { ...(old.estilo ?? {}), ...(j.estiloPatch ?? {}) },
+        textos: { ...(old.textos ?? {}), ...(j.textosPatch ?? {}) },
+        cssExtra: j.cssExtra ? [old.cssExtra, j.cssExtra].filter(Boolean).join("\n") : old.cssExtra,
+      }));
+      setSujo(true);
+      setSalvoOk(false);
+      setPedidoIa("");
+      const tk = j.tokensUsados ? ` (${j.tokensUsados} tokens)` : " (0 tokens)";
+      setAviso({ tipo: "ok", texto: `${j.resumo || "Alteração aplicada na prévia!"}${tk} Clique em Salvar alterações para publicar.` });
+    } catch {
+      setAviso({ tipo: "erro", texto: "Falha de conexão com o assistente de edição." });
+    } finally {
+      setAplicandoIa(false);
+    }
+  }
 
   const htmlPreview = useMemo(() => {
     if (!htmlBaseAtual) return "";
@@ -509,6 +564,26 @@ export function EditorSite({ negocio, baseUrl, modelos, previas: previasIniciais
           {aviso.texto}
         </div>
       )}
+
+      {/* Barra rápida: Pedir alteração à IA (baixo consumo de tokens) */}
+      <form
+        onSubmit={pedirAlteracaoIa}
+        className="caixa flex flex-col gap-2 border-acao/35 px-4 py-3 sm:flex-row sm:items-center"
+      >
+        <div className="flex items-center gap-2 text-[12.5px] font-semibold text-acao shrink-0">
+          <Sparkles className="h-4 w-4" /> Pedir à IA:
+        </div>
+        <input
+          value={pedidoIa}
+          onChange={(e) => setPedidoIa(e.target.value)}
+          placeholder="Ex.: Deixa dourado luxo, fonte elegante, botões arredondados ou muda o título para..."
+          className="campo h-9 flex-1 text-[13px]"
+        />
+        <button type="submit" disabled={aplicandoIa || !pedidoIa.trim()} className="btn btn-acao btn-sm shrink-0">
+          {aplicandoIa ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+          {aplicandoIa ? "Aplicando..." : "Aplicar (baixo token)"}
+        </button>
+      </form>
 
       {/* Corpo dividido: painel de controle + prévia ao vivo */}
       <div className="grid gap-4 lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start">

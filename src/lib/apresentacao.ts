@@ -52,75 +52,75 @@ const ARQUIVO = path.join(process.cwd(), "dados", "apresentacao-config.json");
 
 export const CONFIG_APRESENTACAO_PADRAO: ConfigApresentacao = {
   nomeEmpresa: "METAZITO",
-  subtituloEmpresa: "CONSULTORIA EM MARKETING E IA",
-  slogan: "Decole seu negócio com presença digital e inteligência artificial.",
-  fraseRodapeCapa: "Simplificamos a tecnologia para acelerar o crescimento da sua empresa.",
+  subtituloEmpresa: "CONSULTORIA EM PRESENÇA DIGITAL E IA",
+  slogan: "Sua empresa bem apresentada no celular, pronta para converter clientes pelo WhatsApp.",
+  fraseRodapeCapa: "Entregamos tudo pronto e organizado para você focar no atendimento e nas vendas.",
   quemSomos:
-    "Sua empresa no mapa e ao alcance de novos clientes em tempo recorde — unindo site express com IA, Google Meu Negócio otimizado e automação prática.",
+    "Criamos e mantemos sua página profissional, cartão de visita digital e canais de contato no ar em tempo recorde — sem complicação técnica para você.",
   oQueEntregamos:
-    "Entregamos a estrutura completa pronta para você focar no atendimento e na conversão, com acompanhamento mensal de acessos, cliques e contatos reais.",
+    "Você não precisa mexer em tecnologia: nossa equipe cuida da publicação, dos ajustes mensais e entrega relatórios claros de acessos e cliques no WhatsApp.",
   emailContato: "contato@metazito.cloud",
   whatsappContato: "",
   instagramContato: "@ometazito",
   siteContato: "",
   programaIndicacao:
-    "Indique empresas parceiras para a Metazito e ganhe desconto real: 10% de desconto por indicação qualificada e até 25% de desconto na mensalidade para cada negócio indicado que fechar contrato.",
+    "Indique empresas parceiras para a Metazito e ganhe desconto real: de 10% a 25% de desconto nos planos mensais — e até 30% de desconto no plano Vitalício quando o cliente indicado fechar contrato.",
   planos: [
     {
       id: "basico",
-      nome: "Básico",
-      subtitulo: "Presença digital rápida para começar a captar no Google",
-      preco: "R$ 130",
+      nome: "Básico Express",
+      subtitulo: "Cartão de visita digital rápido para começar a atender melhor",
+      preco: "R$ 89,90",
       periodicidade: "/mês",
       itens: [
-        "Site Express moderno otimizado para celular",
-        "Cartão de visita digital com WhatsApp e redes sociais",
-        "Bloco de incentivo para avaliações no Google Maps",
-        "Hospedagem, SSL e manutenção inclusos",
-        "Relatório mensal de acessos e cliques",
+        "Cartão de visita digital profissional otimizado para celular",
+        "Botão direto para WhatsApp, telefone e localização no mapa",
+        "Barra de redes sociais (Instagram, Facebook, TikTok ou YouTube)",
+        "Link direto para o cliente avaliar sua empresa no Google",
+        "Hospedagem segura, cadeado HTTPS e ajustes rápidos sob demanda",
       ],
     },
     {
       id: "intermediario",
       nome: "Intermediário",
-      subtitulo: "Crescimento constante no Google e imagem profissional",
-      preco: "R$ 180",
+      subtitulo: "Site completo + relatório mensal de resultados e atualizações",
+      preco: "R$ 159,90",
       periodicidade: "/mês",
       itens: [
-        "Tudo do plano Básico",
-        "Google Meu Negócio otimizado para buscas locais",
-        "Atualizações mensais de fotos, ofertas e textos do site",
-        "Relatório detalhado de acessos, cliques e contatos no WhatsApp",
-        "Acompanhamento contínuo de reputação e avaliações",
+        "Tudo do plano Básico Express",
+        "Site Profissional Completo personalizado com fotos e serviços",
+        "Diagnóstico Digital inicial em PDF com pontos de melhoria",
+        "Relatório mensal de acessos, cliques e desempenho enviado todo mês",
+        "Atualizações mensais de fotos, promoções e informações do site",
       ],
     },
     {
       id: "avancado",
       nome: "Avançado",
-      subtitulo: "Presença digital + Mentoria e Automação com IA",
-      preco: "R$ 210",
+      subtitulo: "Acompanhamento completo, pesquisas e inteligência aplicada",
+      preco: "R$ 249,90",
       periodicidade: "/mês",
       destaque: true,
       itens: [
         "Tudo do plano Intermediário",
-        "Implementação prática de IA e automação de rotinas",
-        "Roteiro mensal de melhorias e campanhas de conversão",
-        "Relatório executivo completo de resultados e ROI",
-        "Atendimento prioritário e reunião de alinhamento",
+        "Pesquisa mensal de mercado e posicionamento da concorrência local",
+        "Roteiro prático com o que enviar ou ajustar para vender mais",
+        "Textos prontos de divulgação e respostas para avaliações de clientes",
+        "Atualizações prioritárias ilimitadas no site + suporte dedicado",
       ],
     },
     {
       id: "vitalicio",
       nome: "Vitalício",
-      subtitulo: "Pagamento único com entrega definitiva do material",
-      preco: "R$ 800",
+      subtitulo: "O site completo é seu em pagamento único, sem mensalidade",
+      preco: "R$ 790,90",
       periodicidade: "pagamento único",
       itens: [
-        "Site Express personalizado + identidade digital completa",
-        "Cartão de visita digital com redes sociais e avaliação no Google",
-        "Entrega definitiva dos arquivos e acessos para o cliente",
-        "Sem mensalidade: sua empresa fica com 100% do material",
-        "Ideal para quem prefere continuar a gestão por conta própria",
+        "Site Profissional Completo personalizado com a identidade da empresa",
+        "Cartão de visita digital com WhatsApp, redes sociais e avaliação Google",
+        "Diagnóstico Digital inicial completo entregue em PDF",
+        "Entrega definitiva no ar — pague uma única vez, sem mensalidade obrigatória",
+        "Desconto especial de até 30% no programa de indicação ao fechar contrato",
       ],
     },
   ],
@@ -132,10 +132,17 @@ export async function lerConfigApresentacao(): Promise<ConfigApresentacao> {
   try {
     const raw = await readFile(ARQUIVO, "utf8");
     const parsed = JSON.parse(raw) as Partial<ConfigApresentacao>;
+    const planosSalvos = Array.isArray(parsed.planos) && parsed.planos.length === 4 ? parsed.planos : null;
+    // Atualiza automaticamente da tabela antiga (130/180/210/800) para a nova tabela realista (89,90/159,90/249,90/790,90)
+    const tabelaAntiga =
+      planosSalvos &&
+      planosSalvos.some((p) => p.id === "basico" && /130/.test(p.preco)) &&
+      planosSalvos.some((p) => p.id === "vitalicio" && /800/.test(p.preco));
     return {
       ...CONFIG_APRESENTACAO_PADRAO,
       ...parsed,
-      planos: Array.isArray(parsed.planos) && parsed.planos.length === 4 ? parsed.planos : CONFIG_APRESENTACAO_PADRAO.planos,
+      programaIndicacao: tabelaAntiga ? CONFIG_APRESENTACAO_PADRAO.programaIndicacao : parsed.programaIndicacao || CONFIG_APRESENTACAO_PADRAO.programaIndicacao,
+      planos: planosSalvos && !tabelaAntiga ? planosSalvos : CONFIG_APRESENTACAO_PADRAO.planos,
     };
   } catch {
     return CONFIG_APRESENTACAO_PADRAO;
@@ -431,7 +438,7 @@ export async function renderizarApresentacaoComercial(negocioId: string, modo: "
   const foneExib = cfg.whatsappContato || cfg.instagramContato || "Fale pelo WhatsApp";
   const textoIndicacao =
     cfg.programaIndicacao ||
-    "Indique empresas parceiras para a Metazito e ganhe desconto real: 10% de desconto por indicação qualificada e até 25% de desconto na mensalidade para cada negócio indicado que fechar contrato.";
+    "Indique empresas parceiras para a Metazito e ganhe desconto real: de 10% a 25% de desconto nos planos mensais — e até 30% de desconto no plano Vitalício quando o cliente indicado fechar contrato.";
 
   const impactoRedes = ctx.instagram ? 80 : 25;
   const impactoGoogle = Math.min(100, Math.round(((ctx.nota ?? 3.5) / 5) * 55 + (ctx.avaliacoes >= 100 ? 45 : ctx.avaliacoes >= 30 ? 25 : 10)));
@@ -451,8 +458,8 @@ export async function renderizarApresentacaoComercial(negocioId: string, modo: "
         </div>
         <div class="grid2">
           <div class="etapa"><div class="num">01</div><div><h3>Alinhamento &amp; Coleta (Reunião de 15 min)</h3><p>Validamos diferenciais, serviços principais, fotos reais da empresa, horários de funcionamento (seg–dom) e canais de atendimento.</p></div></div>
-          <div class="etapa"><div class="num">02</div><div><h3>Site Express + Cartão de Visita Digital</h3><p>Publicamos o site rápido para celular com a identidade da ${esc(ctx.nome)}, botão direto de WhatsApp, barra de redes sociais e avaliação 5 estrelas no Google.</p></div></div>
-          <div class="etapa"><div class="num">03</div><div><h3>Google Meu Negócio &amp; Buscas por IA</h3><p>Estruturamos textos, categorias, horários e links para que o Google Maps e o ChatGPT recomendem sua empresa quando clientes da região pesquisarem.</p></div></div>
+          <div class="etapa"><div class="num">02</div><div><h3>Cartão Digital &amp; Site Blindado</h3><p>Publicamos sua página rápida e segura (HTTPS, sem vulnerabilidades de plugins) com botão de WhatsApp, redes sociais e link de avaliação no Google.</p></div></div>
+          <div class="etapa"><div class="num">03</div><div><h3>Pesquisa, Conteúdo &amp; Reputação</h3><p>Entregamos o roteiro pronto do que você precisa enviar, sugestões de textos e ações simples para fortalecer a imagem da ${esc(ctx.nome)} na região.</p></div></div>
           <div class="etapa"><div class="num">04</div><div><h3>Acompanhamento Mensal &amp; Melhoria</h3><p>Todo fim de mês entregamos o relatório real de acessos, cliques no WhatsApp e evolução, ajustando ofertas e fotos conforme a demanda.</p></div></div>
         </div>
         <div class="faixa-indicacao">
@@ -540,15 +547,15 @@ ${SCRIPT_DECK_16X9}
             <div class="icard">
               <div class="iico">🌐</div>
               <div>
-                <h3>Site Express com IA</h3>
-                <p>Site institucional moderno e leve no celular, cartão de visita digital, barra de redes sociais, botão de avaliação no Google e canais diretos de contato.</p>
+                <h3>Cartão Digital &amp; Site Profissional</h3>
+                <p>Página rápida e blindada no celular com identidade própria, botão direto para WhatsApp, redes sociais e botão de avaliação 5 estrelas no Google.</p>
               </div>
             </div>
             <div class="icard">
-              <div class="iico">📍</div>
+              <div class="iico">🔒</div>
               <div>
-                <h3>Google Meu Negócio Otimizado</h3>
-                <p>Cadastro e otimização estratégica para que a ${esc(ctx.nome)} seja encontrada com facilidade no Google Maps, nas buscas locais e no ChatGPT.</p>
+                <h3>Segurança &amp; Zero Dor de Cabeça</h3>
+                <p>Estrutura moderna com certificado HTTPS e proteção anti-invasão — sem sistemas lentos ou vulneráveis para a ${esc(ctx.nome)} se preocupar.</p>
               </div>
             </div>
             <div class="icard">
@@ -592,31 +599,31 @@ ${SCRIPT_DECK_16X9}
       classe: "slide-interno",
       html: `<div class="sl-body">
         <div>
-          <div class="sl-eyebrow">AUTOMAÇÃO &amp; PERFORMANCE</div>
-          <h2 class="h-titulo">MENTORIA DE <span>INTELIGÊNCIA ARTIFICIAL</span></h2>
-          <p class="sub">A tecnologia como sua principal aliada para automatizar o que é repetitivo, mensurar cada clique e focar no que traz lucro.</p>
+          <div class="sl-eyebrow">ACOMPANHAMENTO &amp; INTELIGÊNCIA</div>
+          <h2 class="h-titulo">GESTÃO COMPLETA E <span>RESULTADOS MENSAIS</span></h2>
+          <p class="sub">Nossa equipe cuida da pesquisa, das atualizações e dos relatórios — você recebe tudo mastigado e pronto para focar nos seus clientes.</p>
         </div>
         <div class="split">
           <div class="lista-cards">
             <div class="icard">
-              <div class="iico">🧠</div>
+              <div class="iico">📊</div>
               <div>
-                <h3>Implementação Prática de IA</h3>
-                <p>Transforme o uso da inteligência artificial no atendimento e marketing da ${esc(ctx.nome)} em um processo simples, rápido e direto.</p>
+                <h3>Relatório Mensal de Desempenho</h3>
+                <p>Todo mês você recebe o resumo claro de acessos, cliques no WhatsApp e evolução digital da ${esc(ctx.nome)}, sem complicação.</p>
               </div>
             </div>
             <div class="icard">
-              <div class="iico">⚙️</div>
+              <div class="iico">🧭</div>
               <div>
-                <h3>Automação de Rotinas</h3>
-                <p>Poupe horas de trabalho automatizando tarefas administrativas, captação de avaliações 5 estrelas no Google e triagem de clientes.</p>
+                <h3>Pesquisa Regional &amp; Roteiro Prático</h3>
+                <p>Analisamos seu mercado na região e enviamos orientações prontas de fotos, promoções e respostas para multiplicar avaliações e contatos.</p>
               </div>
             </div>
             <div class="icard">
-              <div class="iico">📈</div>
+              <div class="iico">🚀</div>
               <div>
-                <h3>Crescimento Escalonável &amp; Relatórios</h3>
-                <p>Acompanhamento mensal real mostrando quantas pessoas acessaram o site, onde clicaram e quantos clientes chamaram no WhatsApp.</p>
+                <h3>Atualizações Ágeis no WhatsApp</h3>
+                <p>Mudou preço, horário, foto ou lançou uma oferta? Basta mandar no WhatsApp da Metazito que atualizamos seu site rapidamente.</p>
               </div>
             </div>
           </div>

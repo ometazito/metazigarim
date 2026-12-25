@@ -53,7 +53,11 @@ function parseReais(txt: string): number {
 }
 
 function fmtReais(v: number): string {
-  return `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
+  const temCentavos = Math.abs(v - Math.round(v)) > 0.004;
+  return `R$ ${v.toLocaleString("pt-BR", {
+    minimumFractionDigits: temCentavos ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function recalcularPlanos(
@@ -65,9 +69,13 @@ function recalcularPlanos(
   const mult = PORTES.find((p) => p.id === porte)?.mult ?? 1;
   const fator = mult * (1 - Math.max(0, Math.min(40, descontoPercent)) / 100);
   return basePlanos.map((p) => {
-    const base = parseReais(p.preco) || (p.id === "basico" ? 130 : p.id === "intermediario" ? 180 : p.id === "avancado" ? 210 : 800);
-    const passo = p.id === "vitalicio" ? 50 : 10;
-    const val = Math.max(p.id === "vitalicio" ? 450 : 80, Math.round((base * fator) / passo) * passo);
+    const base =
+      parseReais(p.preco) ||
+      (p.id === "basico" ? 89.9 : p.id === "intermediario" ? 159.9 : p.id === "avancado" ? 249.9 : 790.9);
+    const val =
+      Math.abs(fator - 1) < 0.001
+        ? base
+        : Math.max(p.id === "vitalicio" ? 490.9 : 69.9, Math.round((base * fator) / 5) * 5 - 0.1);
     return {
       ...p,
       preco: fmtReais(val),
@@ -800,11 +808,21 @@ export function PainelMelhorias({
 
       {/* 4. GESTÃO DE CONTRATOS DIGITAIS */}
       <section className="caixa overflow-hidden">
-        <div className="border-b border-linha px-5 py-4">
-          <h2 className="text-[18px] font-semibold">Gestão de Contratos Digitais</h2>
-          <p className="mt-0.5 text-[13px] text-tinta-3">
-            Acompanhe todos os contratos emitidos, copie o link de assinatura e baixe os contratos assinados em PDF.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linha px-5 py-4">
+          <div>
+            <h2 className="text-[18px] font-semibold">Gestão de Contratos Digitais</h2>
+            <p className="mt-0.5 text-[13px] text-tinta-3">
+              Leia e baixe a minuta integral revisada em PDF, copie links de assinatura e acompanhe contratos assinados.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a href="/contrato/modelo" target="_blank" rel="noreferrer" className="btn btn-acao btn-sm">
+              <FileSignature className="h-4 w-4" /> Ler &amp; Baixar Contrato Completo (PDF) <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <Link href="/fiscal" className="btn btn-linha btn-sm">
+              Fiscal, Relatórios &amp; Pagamentos →
+            </Link>
+          </div>
         </div>
         {contratos.length ? (
           <div className="overflow-x-auto">

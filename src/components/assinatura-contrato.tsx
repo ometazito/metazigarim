@@ -108,7 +108,11 @@ export function AssinaturaContrato({ contratoInicial }: { contratoInicial: Contr
 
   const assinado = contrato.status === "ASSINADO" && !!contrato.assinatura;
   const cancelado = contrato.status === "CANCELADO";
-  const valorFormatado = `R$ ${contrato.valorContrato.toLocaleString("pt-BR")}`;
+  const temCentavos = Math.abs(contrato.valorContrato - Math.round(contrato.valorContrato)) > 0.004;
+  const valorFormatado = `R$ ${contrato.valorContrato.toLocaleString("pt-BR", {
+    minimumFractionDigits: temCentavos ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
   const dataCriacao = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(new Date(contrato.criadoEm));
 
   return (
@@ -209,37 +213,48 @@ export function AssinaturaContrato({ contratoInicial }: { contratoInicial: Contr
                 <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">2. DO INVESTIMENTO E CONDIÇÕES DE PAGAMENTO</h3>
                 <p className="mt-1 text-slate-700">
                   Pelos serviços descritos na Cláusula 1, a CONTRATANTE pagará à CONTRATADA o valor de <strong>{valorFormatado} ({contrato.periodicidade})</strong>
-                  {contrato.taxaSetup > 0 ? `, acrescido de taxa única de implantação no valor de R$ ${contrato.taxaSetup.toLocaleString("pt-BR")}` : ""}.
+                  {contrato.taxaSetup > 0 ? `, acrescido de taxa única de implantação no valor de R$ ${contrato.taxaSetup.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : ""}.
                   {contrato.prazoMeses > 0
-                    ? ` Os pagamentos mensais vencerão todo dia ${contrato.diaVencimento} de cada mês via PIX, boleto ou link de pagamento enviado pela CONTRATADA.`
-                    : ` Por tratar-se de modalidade Vitalícia (pagamento único), após a quitação integral a CONTRATANTE receberá os arquivos e acessos definitivos do material desenvolvido, sem cobrança de mensalidades.`}
+                    ? ` Os pagamentos mensais vencerão todo dia ${contrato.diaVencimento} de cada mês por meio do link seguro do Mercado Pago (PIX, cartão de crédito ou cartão de débito), podendo ser disponibilizados boleto bancário ou emissão de Nota Fiscal de Serviços (NFS-e) mediante solicitação prévia da CONTRATANTE.`
+                    : ` Por tratar-se de modalidade Vitalícia (pagamento único via Mercado Pago — PIX, cartão de crédito ou débito), após a quitação integral a CONTRATANTE passa a deter o site publicado de forma definitiva, sem mensalidade obrigatória, podendo solicitar emissão de Nota Fiscal (NFS-e) ou boleto conforme necessidade.`}
                 </p>
               </div>
 
               <div>
-                <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">3. PRAZO, ATUALIZAÇÕES E CANCELAMENTO</h3>
+                <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">3. OBRIGAÇÕES DAS PARTES, PRAZOS E CANCELAMENTO</h3>
                 <p className="mt-1 text-slate-700">
+                  A CONTRATANTE compromete-se a fornecer informações verídicas, fotos, horários e aprovações necessárias para a execução dos serviços. A CONTRATADA entregará a versão inicial em até 3 (três) dias úteis após o recebimento dos dados.
                   {contrato.prazoMeses > 0
-                    ? `O presente contrato tem vigência inicial de ${contrato.prazoMeses} meses a contar da assinatura, renovando-se automaticamente por períodos iguais caso não haja solicitação de cancelamento com antecedência mínima de 15 (quinze) dias por WhatsApp ou e-mail.`
-                    : `A entrega inicial será concluída em até 5 (cinco) dias úteis após a aprovação do material visual e fornecimento das informações pela CONTRATANTE, incluindo 15 dias de garantia para ajustes finos.`}
+                    ? ` Este contrato tem vigência inicial de ${contrato.prazoMeses} meses a contar da assinatura, com renovação automática mensal, podendo ser cancelado por qualquer das partes mediante aviso por WhatsApp ou e-mail com antecedência mínima de 15 (quinze) dias, sem multas ocultas.`
+                    : ` Na modalidade Vitalícia, inclui-se 15 (quinze) dias corridos de garantia para ajustes finos de texto, cores e imagens após a entrega.`}
                 </p>
               </div>
 
               <div>
                 <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">4. PROGRAMA DE INDICAÇÃO COM DESCONTO</h3>
-                <p className="mt-1 text-slate-700">{contrato.clausulaIndicacao}</p>
+                <p className="mt-1 text-slate-700">
+                  {contrato.clausulaIndicacao ||
+                    "A CONTRATANTE poderá indicar outras empresas para a CONTRATADA e receber de 10% a 25% de desconto nos planos mensais, ou até 30% de desconto no plano Vitalício caso o cliente indicado efetive a contratação."}
+                </p>
               </div>
 
               <div>
-                <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">5. CONFIDENCIALIDADE, LGPD E VALIDADE JURÍDICA</h3>
+                <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">5. SEGURANÇA CIBERNÉTICA, DISPONIBILIDADE E PROPRIEDADE INTELECTUAL</h3>
                 <p className="mt-1 text-slate-700">
-                  As partes comprometem-se a tratar dados pessoais e comerciais em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018). Este instrumento é firmado eletronicamente nos termos da Medida Provisória nº 2.200-2/2001 e da Lei nº 14.063/2020, tendo plena validade jurídica mediante registro de data, hora, endereço IP, identificação do signatário e hash criptográfico SHA-256.
+                  Os sites e cartões digitais publicados pela CONTRATADA operam em arquitetura estática isolada, com certificado HTTPS/SSL, cabeçalhos de segurança anti-XSS (Content Security Policy) e sem bancos de dados ou plugins vulneráveis expostos, reduzindo drasticamente o risco de invasão. Os materiais, marcas e fotos fornecidos pela CONTRATANTE permanecem de sua exclusiva titularidade.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">6. CONFIDENCIALIDADE, LGPD, VALIDADE JURÍDICA E FORO</h3>
+                <p className="mt-1 text-slate-700">
+                  As partes obrigam-se ao sigilo comercial e ao cumprimento integral da Lei Geral de Proteção de Dados (Lei nº 13.709/2018). Este instrumento é firmado eletronicamente nos termos da Medida Provisória nº 2.200-2/2001 e da Lei nº 14.063/2020, com plena validade jurídica mediante registro de data, hora, endereço IP, identificação do signatário e hash criptográfico SHA-256. Fica eleito o foro da comarca da CONTRATADA para dirimir eventuais controvérsias.
                 </p>
               </div>
 
               {contrato.clausulasExtras && (
                 <div>
-                  <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">6. CONDIÇÕES ESPECÍFICAS ACORDADAS</h3>
+                  <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-slate-950">7. CONDIÇÕES ESPECÍFICAS ACORDADAS</h3>
                   <p className="mt-1 whitespace-pre-line text-slate-700">{contrato.clausulasExtras}</p>
                 </div>
               )}

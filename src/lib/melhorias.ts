@@ -148,8 +148,11 @@ export function parseValorReais(texto: string): number {
 }
 
 export function formatarReais(valor: number): string {
-  const arred = Math.round(valor);
-  return `R$ ${arred.toLocaleString("pt-BR")}`;
+  const temCentavos = Math.abs(valor - Math.round(valor)) > 0.004;
+  return `R$ ${valor.toLocaleString("pt-BR", {
+    minimumFractionDigits: temCentavos ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 export function infoPorte(porte: PorteEstabelecimento): InfoPorte {
@@ -219,8 +222,8 @@ export function analisarRealidadeEstabelecimento(input: {
   const info = infoPorte(porteSugerido);
   const fatorAvaliacoes = avaliacoes >= 200 ? 1.35 : avaliacoes >= 80 ? 1.15 : avaliacoes >= 20 ? 1.0 : 0.85;
   const faturamentoEstimadoMes = Math.round((info.faturamentoMedio * fatorAvaliacoes) / 500) * 500;
-  const capacidadeMensalMin = Math.max(90, Math.round((130 * info.multiplicador) / 10) * 10);
-  const capacidadeMensalMax = Math.max(200, Math.round((260 * info.multiplicador) / 10) * 10);
+  const capacidadeMensalMin = Math.max(89.9, Math.round((89.9 * info.multiplicador) / 10) * 10);
+  const capacidadeMensalMax = Math.max(159.9, Math.round((249.9 * info.multiplicador) / 10) * 10);
 
   // Diagnóstico Preditivo de ROI
   const melhoriasRoi: MelhoriaRoiItem[] = [];
@@ -244,15 +247,15 @@ export function analisarRealidadeEstabelecimento(input: {
   if (avaliacoes < 100 || nota < 4.6) {
     melhoriasRoi.push({
       id: "google-maps-roi",
-      titulo: "Otimização Google Meu Negócio + Captação de Avaliações 5★",
-      servico: "Google Meu Negócio + Bloco Avaliar",
+      titulo: "Bloco de Avaliações 5★ + Roteiro de Reputação Local",
+      servico: "Link Direto de Avaliação + Guia Prático",
       impacto: "MUITO ALTO",
-      retornoEstimado: "+40% em ligações e cliques em “Como chegar”",
-      prazo: "Primeiros resultados em 7–15 dias",
+      retornoEstimado: "+40% em confiança e cliques no WhatsApp",
+      prazo: "Incluso na entrega inicial",
       motivo:
         avaliacoes < 40
-          ? `Com ${avaliacoes} avaliações, subir para 50–100+ coloca a empresa no Top 3 do mapa da região.`
-          : "Ativar o link direto de avaliação 5 estrelas protege a nota e aumenta a recomendação no Google e no ChatGPT.",
+          ? `Com ${avaliacoes} avaliações, facilitar o link de avaliação 5 estrelas direto no site ajuda a subir rapidamente no Google.`
+          : "Ativar o link direto de avaliação 5 estrelas protege a nota e aumenta a recomendação na região.",
       prioridade: 2,
     });
   }
@@ -285,24 +288,24 @@ export function analisarRealidadeEstabelecimento(input: {
 
   melhoriasRoi.push({
     id: "automacao-ia-relatorio",
-    titulo: "Automação de Atendimento com IA + Relatório Mensal de Cliques",
-    servico: "Mentoria IA + Acompanhamento Mensal",
+    titulo: "Relatório Mensal de Acessos + Pesquisa e Roteiro Prático",
+    servico: "Acompanhamento Mensal Metazito",
     impacto: porteSugerido === "alto_padrao" || porteSugerido === "medio" ? "MUITO ALTO" : "MÉDIO",
-    retornoEstimado: "Economia de 8h–15h/semana e prova real de ROI todo mês",
+    retornoEstimado: "Prova real de acessos todo mês e orientações prontas para vender mais",
     prazo: "Contínuo (relatório mensal)",
-    motivo: "Garante respostas rápidas no WhatsApp, triagem inteligente e transparência total sobre quantos clientes chegaram pelo site.",
+    motivo: "Mostra ao cliente quantos acessos e cliques o site gerou todo mês e entrega melhorias prontas sem exigir conhecimento técnico.",
     prioridade: 5,
   });
 
   let planoRecomendado: PlanoApresentacao["id"] = "intermediario";
-  let motivoPlano = "Melhor custo-benefício para consolidar o Google Maps e manter atualizações mensais constantes.";
+  let motivoPlano = "Melhor custo-benefício: entrega o site completo, atualizações mensais e relatório mensal de resultados.";
 
   if (porteSugerido === "micro") {
     planoRecomendado = "basico";
-    motivoPlano = "Entrada acessível para tirar a empresa do invisível sem pesar no caixa mensal.";
+    motivoPlano = "Plano Básico Express (R$ 89,90/mês) coloca o cartão digital no ar rápido sem pesar no caixa.";
   } else if (porteSugerido === "alto_padrao" || (porteSugerido === "medio" && intel.score >= 65)) {
     planoRecomendado = "avancado";
-    motivoPlano = "Alto potencial de retorno imediato combinando presença digital, Google Maps e automação com IA.";
+    motivoPlano = "Alto potencial de retorno com pesquisa regional, roteiro prático e suporte prioritário da Metazito.";
   }
 
   return {
@@ -331,9 +334,13 @@ export function calcularPlanosPersonalizados(
   const fator = mult * (1 - desc / 100);
 
   return baseConfig.planos.map((p) => {
-    const baseNum = parseValorReais(p.preco) || (p.id === "basico" ? 130 : p.id === "intermediario" ? 180 : p.id === "avancado" ? 210 : 800);
-    const passo = p.id === "vitalicio" ? 50 : 10;
-    const calculado = Math.max(p.id === "vitalicio" ? 450 : 80, Math.round((baseNum * fator) / passo) * passo);
+    const baseNum =
+      parseValorReais(p.preco) ||
+      (p.id === "basico" ? 89.9 : p.id === "intermediario" ? 159.9 : p.id === "avancado" ? 249.9 : 790.9);
+    const calculado =
+      Math.abs(fator - 1) < 0.001
+        ? baseNum
+        : Math.max(p.id === "vitalicio" ? 490.9 : 69.9, Math.round((baseNum * fator) / 5) * 5 - 0.1);
     return {
       ...p,
       preco: formatarReais(calculado),
